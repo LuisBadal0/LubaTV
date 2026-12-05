@@ -92,8 +92,16 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
 - When the same mistake turns up in two PRs, turn it into a test, a CI check or a line in
   `REVIEW.md`.
 - After three attempts at the same failing check, stop and ask the owner.
-- `.claude/settings.json` runs `rustfmt` on Rust files after each edit (`.claude/hooks`). It
-  does nothing when rustfmt isn't installed; CI still runs `cargo fmt --check`.
+- Agent hooks run in Claude Code (`.claude/settings.json`) and Codex (`.codex/hooks.json`;
+  Codex asks to trust them the first time, `/hooks`). `setup.sh` runs `npm ci` when a
+  session starts without `node_modules`. `format-rust.mjs` runs `rustfmt` on each edited
+  Rust file and does nothing when rustfmt isn't installed; CI still runs
+  `cargo fmt --check`. Before the agent stops, `run-checks.sh` runs the TypeScript type
+  check, `cargo fmt --check` and `cargo clippy`, and sends the agent back if they fail.
+  `node --test .claude/hooks/` tests the Rust formatting hook.
+- Keep real secrets outside the project folder. The deny rules in `.claude/settings.json`
+  stop Claude's file tools and simple shell reads (`cat`, `head`, `tail`) of secret files,
+  but a script or a search can still open them, and Codex has no such rules.
 - `main` is protected: merging needs **Check version** and both **build** jobs to pass, and
   force-pushes are refused.
 

@@ -1,0 +1,41 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/setup.sh\"",
+            "commandWindows": "& \"$(git --exec-path)/../../../bin/bash.exe\" \"$(git rev-parse --show-toplevel)/.claude/hooks/setup.sh\"",
+            "timeout": 600
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.claude/hooks/format-rust.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/run-checks.sh\"",
+            "commandWindows": "& \"$(git --exec-path)/../../../bin/bash.exe\" \"$(git rev-parse --show-toplevel)/.claude/hooks/run-checks.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
