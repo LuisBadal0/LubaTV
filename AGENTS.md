@@ -111,7 +111,9 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
   `src-tauri/player-files.json`. Change them through the **Refresh player files** workflow,
   not by hand.
 - **Updater signing:** the public key in `tauri.conf.json` must match the
-  `TAURI_SIGNING_PRIVATE_KEY` secret. Changing it stops installed copies from updating.
+  `TAURI_SIGNING_PRIVATE_KEY` secret. Changing it stops installed copies from updating. The
+  secret belongs to the `release` environment (required reviewer: the owner; `main` only), and
+  only the release job reads it: builds never sign.
 - **Data and logs** live outside the repository (see "Where LubaTV keeps its data" in
   `README.md`). Never commit databases, logs or playlists: they hold provider credentials.
 - **SQL:** build queries with `?` placeholders (`generate_placeholders` in the `sql` module), never by
