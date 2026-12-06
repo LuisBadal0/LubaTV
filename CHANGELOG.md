@@ -11,6 +11,10 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- In Settings, the section list on the left now highlights the section you have scrolled to, not only the one you last clicked.
+
 ## [1.8.2] - 2026-12-06
 
 ### Fixed
