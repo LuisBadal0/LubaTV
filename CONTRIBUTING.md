@@ -103,8 +103,10 @@ with at least one bullet (`.github/scripts/release-notes.sh`). A version that is
 released is not published again. For an urgent fix, open the release pull request right after
 the fix merges. Don't create tags or releases by hand.
 
-The update installers are signed with the `TAURI_SIGNING_PRIVATE_KEY` secret. The matching
-public key is in `src-tauri/tauri.conf.json`; changing it stops installed copies from updating.
+Merging the release pull request builds everything, then waits for the maintainer to approve the
+`release` environment run, which signs the update installers and publishes. The update installers
+are signed with the `TAURI_SIGNING_PRIVATE_KEY` secret of that environment, which only `main` can
+use; no build or pull request run can read it. The matching public key is in `src-tauri/tauri.conf.json`; changing it stops installed copies from updating.
 
 ## Player files on Windows
 

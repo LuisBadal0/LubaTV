@@ -134,7 +134,7 @@ Every merge to `main` builds the Windows installers and Linux packages. Releases
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
 
-Releases also publish update installers (`-update.exe` and `-update.msi`), their signatures and `latest.json`, which the in-app updater uses. The update installers are the same app without the player files. CI signs them with the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets; the matching public key is in `src-tauri/tauri.conf.json`. Keep a backup of the private key: without it, installed copies can't verify future updates.
+Releases also publish update installers (`-update.exe` and `-update.msi`), their signatures and `latest.json`, which the in-app updater uses. The update installers are the same app without the player files. CI signs them in the release job, after the maintainer approves it, with the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets of the `release` environment; the matching public key is in `src-tauri/tauri.conf.json`. Keep a backup of the private key: without it, installed copies can't verify future updates.
 
 ### Player files on Windows
 
