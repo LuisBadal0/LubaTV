@@ -25,7 +25,15 @@ if ! printf '%s\n' "$title" | grep -Eq "^## \[$escaped\] - [0-9]{4}-[0-9]{2}-[0-
   exit 1
 fi
 
-body=$(printf '%s\n' "$section" | tail -n +2 | sed '/./,$!d')
+# Without the heading and leading blank lines. A line indented under a bullet
+# continues it, so it is joined to that bullet: GitHub shows each line break in
+# release notes, and the changelog wraps its bullets at about 80 characters.
+body=$(printf '%s\n' "$section" | tail -n +2 | sed '/./,$!d' | awk '
+  /^[[:space:]]*- / { if (bullet != "") print bullet; bullet = $0; next }  # a bullet, nested or not
+  /^[[:space:]]+[^[:space:]]/ && bullet != "" { sub(/^[[:space:]]+/, ""); bullet = bullet " " $0; next }
+  { if (bullet != "") print bullet; bullet = ""; print }
+  END { if (bullet != "") print bullet }
+')
 if ! printf '%s\n' "$body" | grep -q '^- '; then
   echo "::error::$changelog's section for $version lists no changes" >&2; exit 1
 fi
