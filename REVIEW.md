@@ -19,6 +19,9 @@ Flag these as **Important**:
 - **Updates broken for installed copies.** Changes to the updater public key in
   `tauri.conf.json`, the updater endpoints, `latest.json` generation or the update installer
   config.
+- **Signing key exposed.** The updater signing key is only read from the `release`
+  environment, inside the release job. A workflow change that gives it to another job (such as
+  the build), prints it, or runs package install scripts in that job.
 - **Player files changed by hand.** Edits to `src-tauri/player-files.json` outside the
   **Refresh player files** workflow, or downloads that skip the checksum check.
 - **Version or release notes out of step.** A version bump outside a release PR, the five
