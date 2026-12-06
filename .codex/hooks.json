@@ -32,7 +32,7 @@
             "type": "command",
             "command": "bash \"$(git rev-parse --show-toplevel)/.claude/hooks/run-checks.sh\"",
             "commandWindows": "& \"$(git --exec-path)/../../../bin/bash.exe\" \"$(git rev-parse --show-toplevel)/.claude/hooks/run-checks.sh\"",
-            "timeout": 300
+            "timeout": 900
           }
         ]
       }
