@@ -11,6 +11,10 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Security fixes in the libraries the app is built on: Tauri 2.12 (a remote page could call commands meant only for the app's own window), the zip library the in-app updater uses to unpack updates, and the TLS and OpenSSL libraries used for HTTPS connections to providers.
+
 ## [1.8.1] - 2026-11-27
 
 ### Changed
