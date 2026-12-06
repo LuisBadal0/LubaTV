@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, ViewChild } from "@angular/core";
+import { Component, ElementRef, HostListener, NgZone, ViewChild } from "@angular/core";
 import { debounceTime, distinctUntilChanged, fromEvent, map, Subscription } from "rxjs";
 import { Settings } from "../models/settings";
 import { invoke } from "@tauri-apps/api/core";
@@ -12,6 +12,12 @@ import { ConfirmDeleteModalComponent } from "../confirm-delete-modal/confirm-del
 import { SORT_TYPES, SortType, getSortTypeText } from "../models/sortType";
 import { getVersion } from "@tauri-apps/api/app";
 import { UpdateService } from "../update.service";
+import { pageScroller } from "../page-scroll";
+
+/** How far below the top of the scrolling area a section counts as the one being read. */
+const ACTIVE_LINE = 120;
+/** A click on the section list wins over scrolling until the smooth scroll has been still this long. */
+const SCROLL_SETTLE_MS = 150;
 
 @Component({
     selector: "app-settings",
@@ -49,6 +55,9 @@ export class SettingsComponent {
     { id: "about", label: "About" },
   ];
   activeSection = "general";
+  private scrollFrame = 0;
+  private clickedSection?: string;
+  private settleTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private router: Router,
@@ -57,6 +66,7 @@ export class SettingsComponent {
     private modal: NgbModal,
     private route: ActivatedRoute,
     public updates: UpdateService,
+    private zone: NgZone,
   ) {
     getVersion()
       .then((version) => (this.appVersion = version))
@@ -150,6 +160,9 @@ export class SettingsComponent {
         this.getSources();
       }),
     );
+    this.zone.runOutsideAngular(() =>
+      pageScroller().addEventListener("scroll", this.onScroll, { passive: true }),
+    );
     // The sidebar links to a section, e.g. settings#sources.
     const fragment = this.route.snapshot.fragment;
     if (fragment) setTimeout(() => this.scrollTo(fragment), 50);
@@ -179,7 +192,49 @@ export class SettingsComponent {
 
   scrollTo(id: string) {
     this.activeSection = id;
+    // Keep the clicked section highlighted while the smooth scroll passes the others.
+    this.clickedSection = id;
+    this.waitForScrollToSettle();
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  private waitForScrollToSettle() {
+    clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => (this.clickedSection = undefined), SCROLL_SETTLE_MS);
+  }
+
+  /** Highlights the section being read. Runs outside Angular, at most once per frame. */
+  private onScroll = () => {
+    if (this.clickedSection) {
+      this.waitForScrollToSettle();
+      return;
+    }
+    if (this.scrollFrame) return;
+    this.scrollFrame = requestAnimationFrame(() => {
+      this.scrollFrame = 0;
+      const section = this.sectionInView();
+      if (section && section !== this.activeSection)
+        this.zone.run(() => (this.activeSection = section));
+    });
+  };
+
+  /**
+   * The last section whose top has scrolled up to the reading line. At the end of the page
+   * the last sections can't reach that line, so the last one counts.
+   */
+  sectionInView(): string | undefined {
+    const scroller = pageScroller();
+    if (scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2)
+      return this.sections[this.sections.length - 1].id;
+    const line = scroller.getBoundingClientRect().top + ACTIVE_LINE;
+    let current: string | undefined;
+    for (const { id } of this.sections) {
+      const element = document.getElementById(id);
+      if (!element) continue;
+      if (current && element.getBoundingClientRect().top > line) break;
+      current = id;
+    }
+    return current;
   }
 
   addSource() {
@@ -243,5 +298,8 @@ export class SettingsComponent {
     // including through the sidebar.
     this.updateSettings().catch((e) => console.error(e));
     this.subscriptions.forEach((x) => x.unsubscribe());
+    pageScroller().removeEventListener("scroll", this.onScroll);
+    cancelAnimationFrame(this.scrollFrame);
+    clearTimeout(this.settleTimer);
   }
 }
