@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^21.2.29",
-    "@angular/cli": "^21.2.29",
+    "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^21.2.26",
     "@angular/localize": "^21.2.26",
     "@tauri-apps/cli": "~2.12.0",
