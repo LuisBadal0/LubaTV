@@ -2,13 +2,9 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { SettingsComponent } from "./settings.component";
 import { mockTauri, TEST_IMPORTS, TEST_PROVIDERS, TEST_SCHEMAS } from "../../testing/test-setup";
 
-// jsdom cannot scroll and does no layout, so it has neither Element.scrollIntoView
-// nor real positions for the sections. The tests fake the scroller and its geometry:
-// these say where each section sits while the scroller is at the top.
-if (!Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = () => {};
-}
-
+// jsdom does no layout, so the sections have no real positions. The tests give the
+// scroller and each section the geometry they would have in a browser: these say
+// where each section sits while the scroller is at the top.
 const SECTION_TOPS: Record<string, number> = {
   general: 0,
   playback: 200,
@@ -93,6 +89,15 @@ describe("SettingsComponent section list", () => {
 
   it("keeps a clicked section highlighted while the page scrolls past others", async () => {
     fixture.componentInstance.scrollTo("data");
+    // On its way to Data, the page passes Playback and Recording.
+    for (const passed of ["playback", "recording"]) {
+      scrollToSection(passed);
+      scroller.dispatchEvent(new Event("scroll"));
+      await nextFrame();
+      fixture.detectChanges();
+      expect(highlighted()).toBe("Data");
+    }
+    scrollToSection("data");
     scroller.dispatchEvent(new Event("scroll"));
     await nextFrame();
     fixture.detectChanges();
