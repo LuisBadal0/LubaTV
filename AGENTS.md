@@ -38,8 +38,7 @@ Run these before saying a change is done, and report the results in the PR's **C
 | `cargo clippy --all-targets -- -D warnings` | `src-tauri` | Rust checks |
 | `cargo test` | `src-tauri` | Rust checks |
 
-- `npm run test:ci` needs Chrome. Without it, set `CHROME_BIN` to another Chromium browser,
-  such as Edge.
+- `npm run test:ci` runs the unit tests in jsdom and needs no browser.
 - `cargo test -- --ignored` also runs the tests that start mpv or download files. CI skips them.
 - Frontend tests fake the Tauri backend with `mockTauri()` from `src/testing/test-setup.ts`.
   Tests never use real IPTV accounts or playlists; use made-up addresses and fixtures.
