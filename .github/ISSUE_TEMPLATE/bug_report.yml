@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in LubaTV does not work as it should.
+title: "[BUG] "
+labels: [bug]
+assignees: [LuisBadal0]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove passwords, tokens, account details and other personal data from anything you paste or attach. Playlist, stream and EPG addresses often contain your provider username and password.
+        For security problems, use **Security → Report a vulnerability** instead of an issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: e.g. 1.8.3
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: e.g. Windows 11 Enterprise IoT LTSC
+  - type: input
+    id: install
+    attributes:
+      label: How the app was installed
+      placeholder: e.g. Microsoft Store, Flathub
+  - type: textarea
+    id: playback
+    attributes:
+      label: Playback, recording or channel problems
+      description: |
+        Optional. Does the same stream play in a standalone mpv or another player?
+        On Linux without an NVIDIA GPU: have you tried removing `WEBKIT_DISABLE_DMABUF_RENDERER=1` from the .desktop file or the environment (Flatseal, or System Settings on KDE)? With an NVIDIA GPU: is it still set?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Optional. Remove credentials and other personal data first.
