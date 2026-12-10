@@ -1,5 +1,5 @@
 <ng-keyboard-shortcuts [shortcuts]="shortcuts"></ng-keyboard-shortcuts>
-<ng-keyboard-shortcuts-help [key]="'f1'" [closeKey]="'escape'" [title]="'Help'" />
+<app-shortcuts-help title="Help" />
 
 <app-sidebar [active]="$safeNavigationMigration(filters?.view_type)" [activeCategory]="$safeNavigationMigration(openCategory()?.id)"
   (selectView)="switchMode($event)"></app-sidebar>
