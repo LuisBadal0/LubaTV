@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, HostListener, Input, OnDestroy, computed, inject, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
+import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { KeyboardShortcutsHelpService } from "ng-keyboard-shortcuts";
 
 /** A registered shortcut as the help lists it. */
@@ -61,6 +62,9 @@ export function groupShortcuts(shortcuts: HelpShortcut[]): ShortcutGroup[] {
 /** Keys typed into these go to the field, not to the help (as ng-keyboard-shortcuts did). */
 const TYPING_TARGETS = ["INPUT", "TEXTAREA", "SELECT"];
 
+/** Keys that close the help: the ones that go back elsewhere, a TV remote's Back included. */
+const CLOSE_KEYS = ["Escape", "BrowserBack", "Backspace"];
+
 /**
  * The F1 help: every keyboard shortcut registered through ng-keyboard-shortcuts, with its
  * description. Replaces ng-keyboard-shortcuts' own help component, which needs
@@ -81,6 +85,8 @@ export class ShortcutsHelpComponent implements OnDestroy {
   private readonly registered = toSignal(inject(KeyboardShortcutsHelpService).shortcuts$, { initialValue: [] });
   readonly groups = computed(() => groupShortcuts(this.registered()));
   readonly open = signal(false);
+  private readonly modals = inject(NgbModal);
+  private handled?: Event;
 
   @HostListener("document:keydown", ["$event"])
   onKeyDown(event: KeyboardEvent) {
@@ -90,11 +96,23 @@ export class ShortcutsHelpComponent implements OnDestroy {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     if (event.key === "F1") {
       event.preventDefault();
+      // A dialog keeps the keyboard: the help would open underneath it.
+      if (!this.open() && this.modals.hasOpenModals()) return;
+      this.handled = event;
       this.toggle();
-    } else if (event.key === "Escape" && this.open()) {
+    } else if (CLOSE_KEYS.includes(event.key) && this.open()) {
       event.preventDefault();
+      this.handled = event;
       this.close();
     }
+  }
+
+  /**
+   * Whether a key press belongs to the help: it is open, or the key just opened or closed
+   * it. The page behind ignores these, whichever listener runs first.
+   */
+  owns(event: Event): boolean {
+    return this.open() || event === this.handled;
   }
 
   toggle() {

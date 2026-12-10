@@ -1,5 +1,6 @@
-import { Component } from "@angular/core";
+import { Component, HostListener, ViewChild } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { KeyboardShortcutsModule, ShortcutInput } from "ng-keyboard-shortcuts";
 import { ShortcutsHelpComponent, parseKeys } from "./shortcuts-help.component";
 
@@ -14,6 +15,16 @@ import { ShortcutsHelpComponent, parseKeys } from "./shortcuts-help.component";
   standalone: false,
 })
 class HostComponent {
+  @ViewChild(ShortcutsHelpComponent) help!: ShortcutsHelpComponent;
+  /** The keys the page behind went back with, as the home screen does. */
+  pageKeys: string[] = [];
+
+  @HostListener("document:keydown", ["$event"])
+  onKeyDown(event: KeyboardEvent) {
+    if (this.help.owns(event)) return;
+    if (["Escape", "Backspace", "BrowserBack"].includes(event.key)) this.pageKeys.push(event.key);
+  }
+
   shortcuts: ShortcutInput[] = [
     { key: ["ctrl + f", "cmd + f"], label: "Search", description: "Go to search", command: () => {} },
     { key: "left", label: "Navigation", description: "Go left", command: () => {} },
@@ -25,11 +36,14 @@ class HostComponent {
 describe("ShortcutsHelpComponent", () => {
   let fixture: ComponentFixture<HostComponent>;
   let page: HTMLElement;
+  let dialogOpen: boolean;
 
   beforeEach(async () => {
+    dialogOpen = false;
     await TestBed.configureTestingModule({
       declarations: [HostComponent, ShortcutsHelpComponent],
       imports: [KeyboardShortcutsModule.forRoot()],
+      providers: [{ provide: NgbModal, useValue: { hasOpenModals: () => dialogOpen } }],
     }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
     page = fixture.nativeElement;
@@ -73,6 +87,43 @@ describe("ShortcutsHelpComponent", () => {
     page.querySelector(".help-modal__backdrop")!.dispatchEvent(new MouseEvent("mousedown"));
     fixture.detectChanges();
     expect(page.querySelector(".help-modal")).toBeNull();
+  });
+
+  it("closes with Backspace or a remote's Back button too", () => {
+    for (const key of ["Backspace", "BrowserBack"]) {
+      press("F1");
+      expect(press(key).defaultPrevented).toBe(true);
+      expect(page.querySelector(".help-modal")).toBeNull();
+    }
+  });
+
+  it("keeps the keys that close it from the page behind", () => {
+    for (const key of ["Escape", "Backspace", "BrowserBack"]) {
+      press("F1");
+      press(key);
+    }
+    expect(fixture.componentInstance.pageKeys).toEqual([]);
+
+    press("Escape");
+    expect(fixture.componentInstance.pageKeys).toEqual(["Escape"]);
+  });
+
+  it("owns the key that closed it, for listeners that run after it", () => {
+    press("F1");
+    const closing = press("Escape");
+
+    expect(fixture.componentInstance.help.owns(closing)).toBe(true);
+    expect(fixture.componentInstance.help.owns(new KeyboardEvent("keydown", { key: "Escape" }))).toBe(false);
+  });
+
+  it("doesn't open behind a dialog", () => {
+    dialogOpen = true;
+    expect(press("F1").defaultPrevented).toBe(true);
+    expect(page.querySelector(".help-modal")).toBeNull();
+
+    dialogOpen = false;
+    press("F1");
+    expect(page.querySelector(".help-modal")).not.toBeNull();
   });
 
   it("leaves keys typed into a field alone", () => {
