@@ -168,6 +168,8 @@ If something stays broken after an update, **Settings → Delete everything** re
 
 LubaTV has no accounts, analytics or telemetry. It connects to the IPTV sources you add, the stream and logo addresses they list, and, when you re-stream, to [ipify](https://www.ipify.org/) to find your public IP address for the share link. On Windows, it also checks GitHub for new versions and downloads player files from this repository's releases when they change.
 
+Report security problems privately as described in [SECURITY.md](SECURITY.md).
+
 ## Credits
 
 LubaTV is made by [Luís Badalo](https://github.com/LuisBadal0), starting from a fork of the original app by [Frédéric Lachapelle](https://github.com/Fredolx). It is developed independently.
