@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from "@angular/core";
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ChangeDetectionStrategy } from "@angular/core";
 import { invoke } from "@tauri-apps/api/core";
 import { splitCountryPrefix } from "../countries";
 import { MemoryService } from "../memory.service";
@@ -17,6 +17,7 @@ const PAGE_SIZE = 36;
   selector: "app-category-pane",
   templateUrl: "./category-pane.component.html",
   styleUrl: "./category-pane.component.css",
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class CategoryPaneComponent implements OnChanges, OnDestroy {

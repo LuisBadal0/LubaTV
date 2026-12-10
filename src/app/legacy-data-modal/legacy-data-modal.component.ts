@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { NgbActiveModal } from "@ng-bootstrap/ng-bootstrap";
 import { invoke } from "@tauri-apps/api/core";
 import { ErrorService } from "../error.service";
@@ -9,6 +9,7 @@ import { LegacyData } from "../models/legacyData";
     selector: "app-legacy-data-modal",
     templateUrl: "./legacy-data-modal.component.html",
     styleUrl: "./legacy-data-modal.component.css",
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class LegacyDataModalComponent {
