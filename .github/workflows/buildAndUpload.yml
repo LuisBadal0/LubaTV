@@ -5,7 +5,8 @@ name: Build and Release
 # them as GitHub release v<version>, with the version's CHANGELOG.md section as its
 # notes. Publishing waits for the owner to approve the "release" environment run,
 # the only job that can read the updater signing key. Later pushes neither publish
-# nor ask for approval, even while that run waits; if it fails, re-run it.
+# nor ask for approval, even while that run waits. If it fails, re-run it, or run
+# this workflow by hand on main to publish a version that has no release yet.
 # Releases are batched: only a release PR bumps the version in tauri.conf.json,
 # package.json and src-tauri/Cargo.toml (see CONTRIBUTING.md).
 
@@ -157,10 +158,11 @@ jobs:
 
   decide:
     name: Decide whether to release
-    # Whether this push to main is the one that set a version that has no release yet.
-    # A separate job, so only an actual release waits for approval.
+    # Whether this push to main is the one that set a version that has no release yet,
+    # or a run started by hand on main to publish one. A separate job, so only an actual
+    # release waits for approval.
     needs: [version, build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -172,6 +174,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.version.outputs.version }}
+          EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
           TAG="v$VERSION"
@@ -180,19 +183,29 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # Started by hand: publish what main has now, for a release whose own run failed
+          # and can no longer be re-run.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "Publishing $TAG after approval (run by hand)."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # A push that keeps the version, such as a pull request merged while the release
           # waits for approval, must not ask again: that run would fail once the first one
-          # publishes, or publish code its notes don't describe. When the previous version
-          # can't be read, publish as before.
-          previous=$(gh api "repos/$GH_REPO/contents/package.json?ref=$BEFORE" \
+          # publishes, or publish code its notes don't describe. tauri.conf.json is the
+          # file the version job reads. When the previous version can't be read, publish.
+          previous=$(gh api "repos/$GH_REPO/contents/src-tauri/tauri.conf.json?ref=$BEFORE" \
             -H "Accept: application/vnd.github.raw" 2>/dev/null | jq -r .version 2>/dev/null || true)
           if [ "$previous" = "$VERSION" ]; then
-            echo "::notice::$TAG was set by an earlier push, whose run publishes it. If that run failed, re-run it."
+            echo "::notice::$TAG was set by an earlier push to main and only that push's run publishes it. If that run failed, re-run it, or run this workflow by hand on main."
             echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Publishing $TAG after approval."
-            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          if [ -z "$previous" ] || [ "$previous" = "null" ]; then
+            echo "::warning::Couldn't read the version before this push (at ${BEFORE:-nothing}), so publishing $TAG as if this push set it."
+          fi
+          echo "Publishing $TAG after approval."
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
   release:
     name: Publish release
