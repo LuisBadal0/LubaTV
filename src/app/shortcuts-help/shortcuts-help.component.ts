@@ -74,7 +74,8 @@ const TYPING_TARGETS = ["INPUT", "TEXTAREA", "SELECT"];
   standalone: false,
 })
 export class ShortcutsHelpComponent implements OnDestroy {
-  @Input() title = "Keyboard shortcuts";
+  // Not "title": a static title attribute would also become the overlay's native tooltip.
+  @Input() heading = "Keyboard shortcuts";
   @Input() emptyMessage = "No shortcuts available";
 
   private readonly registered = toSignal(inject(KeyboardShortcutsHelpService).shortcuts$, { initialValue: [] });
@@ -85,6 +86,8 @@ export class ShortcutsHelpComponent implements OnDestroy {
   onKeyDown(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null;
     if (target && TYPING_TARGETS.includes(target.nodeName)) return;
+    // Only the bare key, pressed once: holding F1 doesn't flicker the help, Ctrl+F1 isn't F1.
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     if (event.key === "F1") {
       event.preventDefault();
       this.toggle();

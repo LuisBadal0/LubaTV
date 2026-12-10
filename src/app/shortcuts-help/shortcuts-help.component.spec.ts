@@ -9,7 +9,7 @@ import { ShortcutsHelpComponent, parseKeys } from "./shortcuts-help.component";
   template: `
     <input id="field" />
     <ng-keyboard-shortcuts [shortcuts]="shortcuts" />
-    <app-shortcuts-help title="Help" />
+    <app-shortcuts-help heading="Help" />
   `,
   standalone: false,
 })
@@ -39,8 +39,8 @@ describe("ShortcutsHelpComponent", () => {
     fixture.detectChanges();
   });
 
-  function press(key: string, target: EventTarget = document) {
-    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  function press(key: string, target: EventTarget = document, init: KeyboardEventInit = {}) {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
     target.dispatchEvent(event);
     fixture.detectChanges();
     return event;
@@ -80,6 +80,18 @@ describe("ShortcutsHelpComponent", () => {
 
     expect(event.defaultPrevented).toBeFalse();
     expect(page.querySelector(".help-modal")).toBeNull();
+  });
+
+  it("ignores F1 held down or pressed with a modifier", () => {
+    press("F1", document, { repeat: true });
+    press("F1", document, { ctrlKey: true });
+    press("F1", document, { shiftKey: true });
+
+    expect(page.querySelector(".help-modal")).toBeNull();
+  });
+
+  it("doesn't put a tooltip over the page", () => {
+    expect(page.querySelector("app-shortcuts-help")?.hasAttribute("title")).toBeFalse();
   });
 
   it("leaves Escape alone while it is closed", () => {

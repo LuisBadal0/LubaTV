@@ -1,8 +1,10 @@
 /* The F1 help. Same look as ng-keyboard-shortcuts' help with the app's colours on top. */
+/* Over everything on the page, the back-to-top button (1000) included. The page is its own
+   stacking context (#page-scroll), so dialogs and the window buttons still stay on top. */
 .help-modal__container {
   position: fixed;
   inset: 0;
-  z-index: 500;
+  z-index: 1001;
   display: flex;
   align-items: center;
   justify-content: center;
