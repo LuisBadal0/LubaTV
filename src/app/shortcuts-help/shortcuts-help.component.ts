@@ -66,6 +66,9 @@ const TYPING_TARGETS = ["INPUT", "TEXTAREA", "SELECT"];
 /** Keys that close the help: the ones that go back elsewhere, a TV remote's Back included. */
 const CLOSE_KEYS = ["Escape", "BrowserBack", "Backspace"];
 
+/** Dialogs and menus are drawn in these, over the page: keys pressed in them are theirs. */
+const LAYERS = "ngb-modal-window, .cdk-overlay-container";
+
 function isTyping(event: Event): boolean {
   const target = event.target as HTMLElement | null;
   return !!target && TYPING_TARGETS.includes(target.nodeName);
@@ -107,8 +110,9 @@ export class ShortcutsHelpComponent implements OnDestroy {
       if (isTyping(event) || event.repeat) return;
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      // A dialog or a context menu keeps the keyboard: the help would open underneath it.
-      if (!this.open() && this.somethingOnTop()) return;
+      // A dialog or a context menu keeps the keyboard: the help would open, or close,
+      // underneath it.
+      if (this.somethingOnTop(event)) return;
       this.handled = event;
       this.toggle();
     } else if (this.closesWith(event)) {
@@ -138,10 +142,16 @@ export class ShortcutsHelpComponent implements OnDestroy {
     if (!this.open() || event.repeat || !CLOSE_KEYS.includes(event.key)) return false;
     if (event.key === "Backspace" && isTyping(event)) return false;
     // A dialog or a context menu opened over the help gets the key first.
-    return !this.somethingOnTop();
+    return !this.somethingOnTop(event);
   }
 
-  private somethingOnTop(): boolean {
+  /**
+   * Whether a dialog or a context menu is over the page. A key pressed in one is its own
+   * even when it has already closed itself, as a menu does on Escape before the key
+   * reaches the document.
+   */
+  private somethingOnTop(event: Event): boolean {
+    if ((event.target as Element | null)?.closest?.(LAYERS)) return true;
     return this.modals.hasOpenModals() || !!this.memory.currentContextMenu?.menuOpen;
   }
 

@@ -1,5 +1,6 @@
 import { Component, HostListener, ViewChild } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { MatMenuModule, MatMenuTrigger } from "@angular/material/menu";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { KeyboardShortcutsModule, ShortcutInput } from "ng-keyboard-shortcuts";
 import { MemoryService } from "../memory.service";
@@ -12,11 +13,14 @@ import { ShortcutsHelpComponent, parseKeys } from "./shortcuts-help.component";
     <input id="field" />
     <ng-keyboard-shortcuts [shortcuts]="shortcuts" />
     <app-shortcuts-help heading="Help" />
+    <button type="button" [matMenuTriggerFor]="menu">Menu</button>
+    <mat-menu #menu="matMenu"><button mat-menu-item id="menu-item">Play</button></mat-menu>
   `,
   standalone: false,
 })
 class HostComponent {
   @ViewChild(ShortcutsHelpComponent) help!: ShortcutsHelpComponent;
+  @ViewChild(MatMenuTrigger) menu!: MatMenuTrigger;
   /** The keys the page behind went back with, as the home screen does. */
   pageKeys: string[] = [];
 
@@ -38,14 +42,14 @@ describe("ShortcutsHelpComponent", () => {
   let fixture: ComponentFixture<HostComponent>;
   let page: HTMLElement;
   let dialogOpen: boolean;
-  let memory: { currentContextMenu?: { menuOpen: boolean } };
+  let memory: { currentContextMenu?: { menuOpen: boolean } | MatMenuTrigger };
 
   beforeEach(async () => {
     dialogOpen = false;
     memory = {};
     await TestBed.configureTestingModule({
       declarations: [HostComponent, ShortcutsHelpComponent],
-      imports: [KeyboardShortcutsModule.forRoot()],
+      imports: [KeyboardShortcutsModule.forRoot(), MatMenuModule],
       providers: [
         { provide: NgbModal, useValue: { hasOpenModals: () => dialogOpen } },
         { provide: MemoryService, useValue: memory },
@@ -152,6 +156,22 @@ describe("ShortcutsHelpComponent", () => {
 
     expect(page.querySelector(".help-modal")).not.toBeNull();
     expect(fixture.componentInstance.pageKeys).toEqual(["Escape", "BrowserBack"]);
+  });
+
+  it("stays open when Escape closes a real context menu over it", () => {
+    const host = fixture.componentInstance;
+    memory.currentContextMenu = host.menu;
+    press("F1");
+    host.menu.openMenu();
+    fixture.detectChanges();
+    const item = document.querySelector<HTMLElement>("#menu-item")!;
+
+    // The menu closes itself on Escape (it reads keyCode) before the key reaches the
+    // document.
+    press("Escape", item, { keyCode: 27 });
+
+    expect(host.menu.menuOpen).toBe(false);
+    expect(page.querySelector(".help-modal")).not.toBeNull();
   });
 
   it("closes with Escape from a field, and leaves Backspace to the field", () => {
