@@ -1,3 +1,4 @@
+import type { Mock } from "vitest";
 import { TestBed } from "@angular/core/testing";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { ToastrService } from "ngx-toastr";
@@ -9,19 +10,19 @@ import { mockTauri, TEST_PROVIDERS } from "../testing/test-setup";
 describe("ErrorService", () => {
   let service: ErrorService;
   let tapped: Subject<void>;
-  let toastr: jasmine.SpyObj<ToastrService>;
-  let modal: jasmine.SpyObj<NgbModal>;
+  let toastr: { error: Mock; info: Mock; success: Mock };
+  let modal: { open: Mock };
   let modalInstance: Record<string, unknown>;
 
   beforeEach(() => {
     mockTauri();
     tapped = new Subject<void>();
-    toastr = jasmine.createSpyObj<ToastrService>("ToastrService", ["error", "info", "success"]);
-    toastr.error.and.returnValue({ onTap: tapped } as any);
+    toastr = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
+    toastr.error.mockReturnValue({ onTap: tapped });
     modalInstance = {};
-    modal = jasmine.createSpyObj<NgbModal>("NgbModal", ["open"]);
-    modal.open.and.returnValue({ componentInstance: modalInstance } as any);
-    spyOn(console, "error");
+    modal = { open: vi.fn() };
+    modal.open.mockReturnValue({ componentInstance: modalInstance });
+    vi.spyOn(console, "error").mockImplementation(() => {});
     TestBed.configureTestingModule({
       providers: [
         ...TEST_PROVIDERS,
@@ -32,7 +33,7 @@ describe("ErrorService", () => {
     service = TestBed.inject(ErrorService);
   });
 
-  const notification = () => toastr.error.calls.mostRecent().args[0];
+  const notification = () => toastr.error.mock.lastCall?.[0];
 
   it("uses the given message, or a generic one", () => {
     service.handleError("boom", "Couldn't refresh the source");
@@ -45,7 +46,7 @@ describe("ErrorService", () => {
     service.handleError("line 1\nline 2");
     expect(modal.open).not.toHaveBeenCalled();
     tapped.next();
-    expect(modal.open).toHaveBeenCalledOnceWith(ErrorModalComponent, jasmine.any(Object));
+    expect(modal.open).toHaveBeenCalledExactlyOnceWith(ErrorModalComponent, expect.any(Object));
     expect(modalInstance["error"]).toBe("line 1\nline 2");
   });
 

@@ -53,7 +53,7 @@ describe("ShortcutsHelpComponent", () => {
 
     const event = press("F1");
 
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
     expect(page.querySelector("h3")?.textContent).toBe("Help");
     expect(texts(".item-group-label")).toEqual(["Search", "Navigation"]);
     expect(texts(".description")).toEqual(["Go to search", "Clear search", "Go left"]);
@@ -66,7 +66,7 @@ describe("ShortcutsHelpComponent", () => {
     expect(page.querySelector(".help-modal")).toBeNull();
 
     press("F1");
-    expect(press("Escape").defaultPrevented).toBeTrue();
+    expect(press("Escape").defaultPrevented).toBe(true);
     expect(page.querySelector(".help-modal")).toBeNull();
 
     press("F1");
@@ -78,7 +78,7 @@ describe("ShortcutsHelpComponent", () => {
   it("leaves keys typed into a field alone", () => {
     const event = press("F1", page.querySelector("#field")!);
 
-    expect(event.defaultPrevented).toBeFalse();
+    expect(event.defaultPrevented).toBe(false);
     expect(page.querySelector(".help-modal")).toBeNull();
   });
 
@@ -91,11 +91,11 @@ describe("ShortcutsHelpComponent", () => {
   });
 
   it("doesn't put a tooltip over the page", () => {
-    expect(page.querySelector("app-shortcuts-help")?.hasAttribute("title")).toBeFalse();
+    expect(page.querySelector("app-shortcuts-help")?.hasAttribute("title")).toBe(false);
   });
 
   it("leaves Escape alone while it is closed", () => {
-    expect(press("Escape").defaultPrevented).toBeFalse();
+    expect(press("Escape").defaultPrevented).toBe(false);
   });
 
   it("writes keys with symbols, one list per combination", () => {

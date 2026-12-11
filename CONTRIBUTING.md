@@ -42,7 +42,7 @@ screenshots in that window, and reports what mpv is playing; coding agents use i
 Run these before opening a pull request. CI runs them too.
 
 ```
-npm run test:ci        # frontend tests, in headless Chrome
+npm run test:ci        # frontend tests, in jsdom, no browser needed
 
 cd src-tauri
 cargo fmt --check
@@ -50,8 +50,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test             # add -- --ignored for the tests that start mpv or download files
 ```
 
-Without Chrome, set `CHROME_BIN` to another Chromium browser, such as Edge. Tests never use
-real IPTV accounts or playlists: use made-up addresses and fixtures.
+Tests never use real IPTV accounts or playlists: use made-up addresses and fixtures.
 
 ## Branches and pull requests
 

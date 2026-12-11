@@ -58,8 +58,8 @@ describe("release notes", () => {
   });
 
   it("tells changelog notes from the old link-only notes", () => {
-    expect(hasChanges("### Added\n\n- Something")).toBeTrue();
-    expect(hasChanges("See https://github.com/LuisBadal0/LubaTV/releases/tag/v1.4.3")).toBeFalse();
-    expect(hasChanges(undefined)).toBeFalse();
+    expect(hasChanges("### Added\n\n- Something")).toBe(true);
+    expect(hasChanges("See https://github.com/LuisBadal0/LubaTV/releases/tag/v1.4.3")).toBe(false);
+    expect(hasChanges(undefined)).toBe(false);
   });
 });

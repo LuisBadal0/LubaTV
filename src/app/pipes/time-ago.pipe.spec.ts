@@ -6,10 +6,10 @@ describe("TimeAgoPipe", () => {
   const secondsAgo = (seconds: number) => new Date(now.getTime() - seconds * 1000);
 
   beforeEach(() => {
-    jasmine.clock().install();
-    jasmine.clock().mockDate(now);
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
   });
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => vi.useRealTimers());
 
   it("shows nothing without a date", () => {
     expect(pipe.transform(null)).toBe("");

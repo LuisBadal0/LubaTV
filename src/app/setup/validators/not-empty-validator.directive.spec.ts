@@ -25,7 +25,7 @@ describe("NotEmptyValidatorDirective", () => {
 
   it("asks the form to validate again when it's turned on or off", () => {
     const directive = new NotEmptyValidatorDirective();
-    const revalidate = jasmine.createSpy("revalidate");
+    const revalidate = vi.fn().mockName("revalidate");
     directive.registerOnValidatorChange(revalidate);
     directive.ngOnChanges({ disabled: new SimpleChange(false, true, false) });
     expect(revalidate).toHaveBeenCalledTimes(1);

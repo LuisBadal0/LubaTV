@@ -7,10 +7,10 @@ describe("TimeUntilPipe", () => {
   const inMs = (ms: number) => new Date(now.getTime() + ms);
 
   beforeEach(() => {
-    jasmine.clock().install();
-    jasmine.clock().mockDate(now);
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
   });
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => vi.useRealTimers());
 
   it("shows nothing without a date", () => {
     expect(pipe.transform(null)).toBe("");
