@@ -11,6 +11,8 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+## [1.8.4] - 2026-12-11
+
 ### Fixed
 
 - Escape now only closes the keyboard shortcuts help (F1). Before, the screen behind also went back or cleared the search. Backspace and a remote's Back button close the help too.
