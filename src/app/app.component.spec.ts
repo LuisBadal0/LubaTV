@@ -37,7 +37,7 @@ describe("AppComponent", () => {
 
   it("blocks the browser's context menu", () => {
     const page = render();
-    expect(rightClick(page).defaultPrevented).toBeTrue();
+    expect(rightClick(page).defaultPrevented).toBe(true);
   });
 
   it("keeps right-click on elements that open a menu", () => {
@@ -47,6 +47,6 @@ describe("AppComponent", () => {
     const icon = document.createElement("span");
     trigger.appendChild(icon);
     page.appendChild(trigger);
-    expect(rightClick(icon).defaultPrevented).toBeFalse();
+    expect(rightClick(icon).defaultPrevented).toBe(false);
   });
 });

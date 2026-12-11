@@ -6,7 +6,6 @@ import { AppComponent } from './app.component';
 import { NgbModalModule, NgbTooltipModule, NgbTypeaheadModule } from '@ng-bootstrap/ng-bootstrap';
 import { FormsModule } from '@angular/forms';
 import { MatMenuModule } from '@angular/material/menu'
-import { KeyboardShortcutsModule } from 'ng-keyboard-shortcuts';
 import { ToastrModule } from 'ngx-toastr';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { SetupComponent } from './setup/setup.component';
@@ -92,7 +91,6 @@ import { TimeUntilPipe } from './pipes/time-until.pipe';
     AppRoutingModule,
     NgbTooltipModule,
     ToastrModule.forRoot(),
-    KeyboardShortcutsModule.forRoot(),
     MatMenuModule,
     NgbModalModule,
     NgbTypeaheadModule

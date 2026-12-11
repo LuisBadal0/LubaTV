@@ -27,7 +27,7 @@ describe("WhatsNewModalComponent", () => {
   });
 
   async function render(version: string, response: () => Response) {
-    spyOn(window, "fetch").and.callFake(async () => response());
+    vi.spyOn(window, "fetch").mockImplementation(async () => response());
     TestBed.inject(MemoryService).AppVersion = version;
     const fixture = TestBed.createComponent(WhatsNewModalComponent);
     fixture.detectChanges();

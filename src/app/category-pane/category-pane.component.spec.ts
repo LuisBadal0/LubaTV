@@ -60,7 +60,7 @@ describe("CategoryPaneComponent", () => {
 
   it("asks home to open the chosen category", async () => {
     const fixture = await render();
-    const opened = jasmine.createSpy("open");
+    const opened = vi.fn().mockName("open");
     fixture.componentInstance.open.subscribe(opened);
     (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(".name")[1].click();
     expect(opened).toHaveBeenCalledWith(news);

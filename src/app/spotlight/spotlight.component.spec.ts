@@ -84,7 +84,7 @@ describe("SpotlightComponent", () => {
 
   it("asks home to start the item", async () => {
     const fixture = await render({ id: 2, name: "Made-up Movie", media_type: MediaType.movie, source_id: 1 });
-    const played = jasmine.createSpy("play");
+    const played = vi.fn().mockName("play");
     fixture.componentInstance.play.subscribe(played);
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(".primary")!.click();
     expect(played).toHaveBeenCalled();
@@ -94,6 +94,6 @@ describe("SpotlightComponent", () => {
     const channel: Channel = { id: 2, name: "Made-up Movie", media_type: MediaType.movie, favorite: false };
     const fixture = await render(channel);
     await fixture.componentInstance.toggleFavorite();
-    expect(channel.favorite).toBeTrue();
+    expect(channel.favorite).toBe(true);
   });
 });

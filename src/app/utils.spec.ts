@@ -48,12 +48,12 @@ describe("getExtension", () => {
 
 describe("getDateFormatted", () => {
   it("formats the current UTC time so it can go in a file name", () => {
-    jasmine.clock().install();
-    jasmine.clock().mockDate(new Date(Date.UTC(2026, 0, 15, 9, 5, 7)));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(Date.UTC(2026, 0, 15, 9, 5, 7)));
     try {
       expect(getDateFormatted()).toBe("2026-01-15-09-05-07");
     } finally {
-      jasmine.clock().uninstall();
+      vi.useRealTimers();
     }
   });
 });
@@ -65,11 +65,11 @@ describe("isInputFocused", () => {
     const input = document.createElement("input");
     document.body.appendChild(input);
     input.focus();
-    expect(isInputFocused()).toBeTrue();
+    expect(isInputFocused()).toBe(true);
     input.remove();
   });
 
   it("is false when nothing has focus", () => {
-    expect(isInputFocused()).toBeFalse();
+    expect(isInputFocused()).toBe(false);
   });
 });

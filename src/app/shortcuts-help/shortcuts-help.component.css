@@ -8,6 +8,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* It holds the focus while open, but is the whole window: no focus ring around it. */
+  outline: none;
 }
 
 .help-modal {
