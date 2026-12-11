@@ -11,6 +11,11 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Escape now only closes the keyboard shortcuts help (F1). Before, the screen behind also went back or cleared the search. Backspace and a remote's Back button close the help too.
+- F1 no longer opens the keyboard shortcuts help behind an open dialog or menu, where it stopped the dialog from scrolling.
+
 ## [1.8.3] - 2026-12-06
 
 ### Fixed

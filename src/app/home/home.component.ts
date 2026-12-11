@@ -51,6 +51,7 @@ import { pageScroller } from "../page-scroll";
 import { BulkActionType } from '../models/bulkActionType';
 import { Country, findCountry, splitCountryPrefix } from "../countries";
 import { EPG } from "../models/epg";
+import { ShortcutsHelpComponent } from "../shortcuts-help/shortcuts-help.component";
 
 /** A row of a favorite category's first items on the All view. */
 interface Shelf {
@@ -99,6 +100,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   bulkActionType = BulkActionType;
   readonly mediaTypeEnum = MediaType;
   @ViewChild("search") search!: ElementRef;
+  @ViewChild(ShortcutsHelpComponent) help?: ShortcutsHelpComponent;
   shortcuts: ShortcutInput[] = [];
   focus: number = 0;
   focusArea = FocusArea.Tiles;
@@ -1192,7 +1194,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
       event.key == "BrowserBack" ||
       (event.key == "Backspace" && !isInputFocused())
     ) {
-      this.goBackHotkey();
+      // These keys close the F1 help without also going back here.
+      if (!this.help?.owns(event)) this.goBackHotkey();
       event.preventDefault();
     }
     if (event.key == "Tab" && !this.memory.ModalRef) {

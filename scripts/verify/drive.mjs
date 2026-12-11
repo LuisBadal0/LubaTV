@@ -124,6 +124,8 @@ const KEYS = {
   Enter: { code: "Enter", keyCode: 13, text: "\r" },
   Escape: { code: "Escape", keyCode: 27 },
   Backspace: { code: "Backspace", keyCode: 8 },
+  // A TV remote's Back button.
+  BrowserBack: { code: "BrowserBack", keyCode: 166 },
   Tab: { code: "Tab", keyCode: 9 },
   Space: { key: " ", code: "Space", keyCode: 32, text: " " },
   ArrowUp: { code: "ArrowUp", keyCode: 38 },
