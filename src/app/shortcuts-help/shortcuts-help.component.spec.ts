@@ -1,17 +1,15 @@
-import { Component, HostListener, ViewChild } from "@angular/core";
+import { Component, HostListener, ViewChild, inject } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { MatMenuModule, MatMenuTrigger } from "@angular/material/menu";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
-import { KeyboardShortcutsModule, ShortcutInput } from "ng-keyboard-shortcuts";
+import { KeyboardShortcutsService } from "../keyboard-shortcuts.service";
 import { MemoryService } from "../memory.service";
 import { ShortcutsHelpComponent, parseKeys } from "./shortcuts-help.component";
 
-// The real ng-keyboard-shortcuts module, as the home screen uses it, so an Angular update
-// that breaks the library fails here instead of leaving the home screen blank.
+// Shortcuts registered with the real KeyboardShortcutsService, as the home screen does.
 @Component({
   template: `
     <input id="field" />
-    <ng-keyboard-shortcuts [shortcuts]="shortcuts" />
     <app-shortcuts-help heading="Help" />
     <button type="button" [matMenuTriggerFor]="menu">Menu</button>
     <mat-menu #menu="matMenu"><button mat-menu-item id="menu-item">Play</button></mat-menu>
@@ -30,12 +28,14 @@ class HostComponent {
     if (!this.help.owns(event)) this.pageKeys.push(event.key);
   }
 
-  shortcuts: ShortcutInput[] = [
+  /** The shortcuts that ran. */
+  ran: string[] = [];
+  readonly removeShortcuts = inject(KeyboardShortcutsService).add([
     { key: ["ctrl + f", "cmd + f"], label: "Search", description: "Go to search", command: () => {} },
-    { key: "left", label: "Navigation", description: "Go left", command: () => {} },
+    { key: "left", label: "Navigation", description: "Go left", command: () => this.ran.push("left") },
     { key: "ctrl + q", label: "Search", description: "Clear search", command: () => {} },
     { key: "ctrl + z", command: () => {} },
-  ];
+  ]);
 }
 
 describe("ShortcutsHelpComponent", () => {
@@ -49,7 +49,7 @@ describe("ShortcutsHelpComponent", () => {
     memory = {};
     await TestBed.configureTestingModule({
       declarations: [HostComponent, ShortcutsHelpComponent],
-      imports: [KeyboardShortcutsModule.forRoot(), MatMenuModule],
+      imports: [MatMenuModule],
       providers: [
         { provide: NgbModal, useValue: { hasOpenModals: () => dialogOpen } },
         { provide: MemoryService, useValue: memory },
@@ -58,10 +58,9 @@ describe("ShortcutsHelpComponent", () => {
     fixture = TestBed.createComponent(HostComponent);
     page = fixture.nativeElement;
     fixture.detectChanges();
-    // ng-keyboard-shortcuts registers shortcuts on timers.
-    await fixture.whenStable();
-    fixture.detectChanges();
   });
+
+  afterEach(() => fixture.componentInstance.removeShortcuts());
 
   function press(
     key: string,
@@ -204,6 +203,23 @@ describe("ShortcutsHelpComponent", () => {
     expect(fixture.componentInstance.pageKeys).toEqual(["BrowserBack"]);
   });
 
+  it("pauses the shortcuts and keeps the focus while it is open", () => {
+    const tile = document.createElement("button");
+    page.appendChild(tile);
+    tile.focus();
+
+    press("F1");
+    expect(document.activeElement).toBe(page.querySelector(".help-modal__container"));
+    press("ArrowLeft");
+    expect(press("Tab").defaultPrevented).toBe(true);
+    expect(fixture.componentInstance.ran).toEqual([]);
+
+    press("Escape");
+    expect(document.activeElement).toBe(tile);
+    press("ArrowLeft");
+    expect(fixture.componentInstance.ran).toEqual(["left"]);
+  });
+
   it("leaves keys typed into a field alone", () => {
     const event = press("F1", page.querySelector("#field")!);
 
@@ -230,5 +246,7 @@ describe("ShortcutsHelpComponent", () => {
   it("writes keys with symbols, one list per combination", () => {
     expect(parseKeys("ctrl + f")).toEqual([["Ctrl", "f"]]);
     expect(parseKeys(["left", "shift + up"])).toEqual([["←"], ["⇧", "↑"]]);
+    // Outside macOS Cmd is Ctrl, so the two read the same and show once.
+    expect(parseKeys(["ctrl + f", "ctrl + space", "cmd + f"])).toEqual([["Ctrl", "f"], ["Ctrl", "space"]]);
   });
 });
