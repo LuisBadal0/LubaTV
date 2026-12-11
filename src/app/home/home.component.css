@@ -549,3 +549,19 @@
     flex: 1 1 100%;
   }
 }
+
+/* The channels fade out while a search is typed and back in with its results. */
+.fades {
+  transition: opacity 250ms ease-in;
+}
+
+/* The Load more button keeps the transitions every .btn has. */
+.load-more.fades {
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease,
+    box-shadow 0.15s ease, opacity 250ms ease-in;
+}
+
+.fades.faded {
+  opacity: 0;
+  transition-timing-function: ease-out;
+}
