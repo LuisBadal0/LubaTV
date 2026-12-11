@@ -4,6 +4,17 @@ Read with `AGENTS.md`. This file says what matters when reviewing a change here.
 read it from `main`, never from the pull request under review, so a change can't loosen the
 rules that judge it.
 
+## Focus
+
+- Correctness: does the change do what the PR says, including edge cases and error paths?
+- Evidence: does **Checks** show the change was run, not only that unit tests pass? Say so
+  when it was not.
+- Tests: are new behaviours covered, preferably by a test that uses the feature as a user
+  would? Were any tests weakened, skipped or deleted, and is the reason stated?
+- Secrets and privacy: no credentials, account data, device identifiers or personal data in
+  code, fixtures, logs or screenshots.
+- Scope: one focused change; `CHANGELOG.md` updated if users notice it.
+
 ## What failure looks like here
 
 Flag these as **Important**:

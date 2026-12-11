@@ -52,6 +52,20 @@ cargo test             # add -- --ignored for the tests that start mpv or downlo
 
 Tests never use real IPTV accounts or playlists: use made-up addresses and fixtures.
 
+## Verify
+
+Before opening a pull request, run the change as a user would and write what you ran and saw
+in **Checks**. For agents this is the `verify` skill in `.claude/skills/verify/`. The scripts
+in `.claude/hooks/` install dependencies when an agent session starts (`setup.sh`), format each
+Rust file the agent edits (`format-rust.mjs`), and run the fast checks whenever the agent
+finishes with uncommitted changes, sending it back to fix failures (`run-checks.sh`). Claude
+Code runs them from `.claude/settings.json` and Codex from `.codex/hooks.json`. Codex asks you
+to trust the project's hooks the first time, and again after they change (`/hooks`). On
+Windows both run the shell scripts with Git Bash, which must be installed.
+`node --test .claude/hooks/` tests the Rust formatting hook. Reviews follow
+[REVIEW.md](REVIEW.md); change it, CI or hooks in their own pull request. Tests for a change go
+in the same pull request as the change.
+
 ## Branches and pull requests
 
 - Branch from `main`: `feature/<name>`, `fix/<name>`, `chore/<name>` or `docs/<name>`,
@@ -121,3 +135,9 @@ a line under **Unreleased**. Don't edit `player-files.json` by hand. The README 
 
 Databases, logs and playlists (they hold provider credentials), credentials, tokens, keys,
 `.env` files, personal screenshots and build output. Installers belong on GitHub Releases.
+
+Keep real credentials outside the project folder. `.claude/settings.json` denies Claude Code
+the obvious ways of reading secret files (its file tools and commands like `cat`), but a
+script or a search can still open them, and Codex has no such rules. On macOS, Linux and WSL2,
+Claude Code's sandbox can enforce this for every command (`sandbox.filesystem.denyRead`); on
+native Windows it doesn't run.

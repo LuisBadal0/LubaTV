@@ -3,8 +3,14 @@
 LubaTV is a desktop IPTV player: a Tauri 2 app with a Rust backend (`src-tauri`) and an
 Angular frontend (`src`). Playback goes through mpv, re-streaming through ffmpeg.
 
-The global workflow rules (branches, commits, pull requests, versions, secrets) apply.
-This file adds what is specific to this repository.
+## Workflow
+
+- Never commit to `main`. Branch from `main` as `feature/`, `fix/`, `chore/` or `docs/` plus
+  a lowercase, hyphenated name. Keep one focused change per branch.
+- Open a pull request using the template (Changes, Checks, Version). Merge only when the owner
+  asks; merges are squash merges.
+- Releases are batched: see "Versions and releases" below.
+- Never commit secrets, account data or build output.
 
 ## Set up
 
@@ -87,7 +93,17 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
 ## Keeping checks honest
 
 - Never make a check pass by weakening it: no skipped or loosened tests, sleeps or retries to
-  get past a flaky test. Find the cause; if you can't, delete the test and say why in the PR.
+  get past a flaky test. Find the cause; if you can't, say so in the PR and leave the test
+  failing.
+- Never say a check passed without running it in this session and showing its output.
+- For a bug, first reproduce it with a test that fails, then fix it and show the same test
+  passing.
+- Prefer tests that use the feature end to end. For code with clear rules (parsing, encoding,
+  migrations), add property tests.
+- A change never loosens its own checks: don't weaken, skip or delete tests, or change CI, hooks
+  or `REVIEW.md`, to make it pass. Changes to CI, hooks and `REVIEW.md` get their own PR. New
+  tests for the change belong in the same PR, and so do updates to tests for behaviour it
+  changes on purpose; **Checks** says why each existing test changed.
 - When the same mistake turns up in two PRs, turn it into a test, a CI check or a line in
   `REVIEW.md`.
 - After three attempts at the same failing check, stop and ask the owner.
