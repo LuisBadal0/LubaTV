@@ -35,18 +35,33 @@ const KEY_NAMES: Record<string, string> = {
   arrowup: "up",
   arrowdown: "down",
   " ": "space",
-  esc: "escape",
 };
 
 /** Keys typed into these go to them, unless a shortcut allows it (only text boxes can). */
 const TEXT_BOXES = ["INPUT", "TEXTAREA", "SELECT"];
 
 /**
+ * The name a key press goes by: "f", "left", "space". A letter from a non-Latin layout,
+ * such as Cyrillic, counts as the Latin letter on the same key, so Ctrl+F works there too.
+ */
+function keyName(event: KeyboardEvent): string {
+  const key = event.key.toLowerCase();
+  const name = KEY_NAMES[key] ?? key;
+  if (/^\p{L}$/u.test(name) && !/^[a-z]$/.test(name)) {
+    const letter = /^Key([A-Z])$/.exec(event.code)?.[1];
+    if (letter) return letter.toLowerCase();
+  }
+  return name;
+}
+
+/**
  * Whether a key press is a combination such as "ctrl + f" or "left". A combination's
- * modifiers must be held (others may be too); a single key counts only on its own.
- * Letters also match by their place on the keyboard, so Ctrl+F works in any layout.
+ * modifiers must be held (others may be too). A single key also counts with Shift, but
+ * not with Ctrl, Alt or Cmd. These are ng-keyboard-shortcuts' rules.
  */
 export function matches(combo: string, event: KeyboardEvent): boolean {
+  // Chromium sends keydown events without a key when a field is filled in automatically.
+  if (typeof event.key !== "string") return false;
   const parts = combo
     .toLowerCase()
     .split(" ")
@@ -55,13 +70,11 @@ export function matches(combo: string, event: KeyboardEvent): boolean {
   const keys = parts.filter((part) => !(part in MODIFIERS));
   if (keys.length !== 1) return false;
   if (modifiers.length === 0) {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
+    if (event.ctrlKey || event.altKey || event.metaKey) return false;
   } else if (!modifiers.every((modifier) => event[MODIFIERS[modifier]])) {
     return false;
   }
-  const key = event.key.toLowerCase();
-  const letter = /^Key([A-Z])$/.exec(event.code)?.[1].toLowerCase();
-  return keys[0] === (KEY_NAMES[key] ?? key) || keys[0] === letter;
+  return keys[0] === keyName(event);
 }
 
 /** The more parts a shortcut's combinations have, the more it wins over a shorter one. */
@@ -87,7 +100,10 @@ export class KeyboardShortcutsService {
   private readonly registered = signal<Shortcut[]>([]);
   /** Every registered shortcut, in the order they were added. */
   readonly shortcuts = this.registered.asReadonly();
-  /** While true, as when the F1 help is open, no shortcut runs. */
+  /**
+   * While true, as when the F1 help is open, no shortcut runs. Those that prevent the
+   * browser's own action still do, so Ctrl+A doesn't select the page behind the help.
+   */
   readonly paused = signal(false);
 
   constructor() {
@@ -104,7 +120,6 @@ export class KeyboardShortcutsService {
   }
 
   private onKeyDown(event: KeyboardEvent) {
-    if (this.paused()) return;
     let found: Shortcut | undefined;
     for (const shortcut of this.registered()) {
       const keys = Array.isArray(shortcut.key) ? shortcut.key : [shortcut.key];
@@ -117,6 +132,6 @@ export class KeyboardShortcutsService {
       event.preventDefault();
       event.stopPropagation();
     }
-    found.command(event);
+    if (!this.paused()) found.command(event);
   }
 }

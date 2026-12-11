@@ -13,10 +13,11 @@ describe("matches", () => {
     expect(matches("ctrl + f", key("g", { ctrlKey: true, code: "KeyG" }))).toBe(false);
   });
 
-  it("counts a single key only when no modifier is held", () => {
+  it("counts a single key with Shift too, but not with Ctrl, Alt or Cmd", () => {
     expect(matches("left", key("ArrowLeft"))).toBe(true);
-    expect(matches("left", key("ArrowLeft", { shiftKey: true }))).toBe(false);
+    expect(matches("left", key("ArrowLeft", { shiftKey: true }))).toBe(true);
     expect(matches("left", key("ArrowLeft", { ctrlKey: true }))).toBe(false);
+    expect(matches("left", key("ArrowLeft", { altKey: true }))).toBe(false);
     expect(matches("down", key("ArrowDown"))).toBe(true);
   });
 
@@ -25,8 +26,16 @@ describe("matches", () => {
     expect(matches("cmd + f", key("f", { ctrlKey: true, code: "KeyF" }))).toBe(true);
   });
 
-  it("matches letters by their place on the keyboard, in any layout", () => {
+  it("reads Latin letters as typed, and other letters by their key", () => {
+    // AZERTY: the key labelled A sits where QWERTY has Q.
+    expect(matches("ctrl + a", key("a", { ctrlKey: true, code: "KeyQ" }))).toBe(true);
+    expect(matches("ctrl + q", key("a", { ctrlKey: true, code: "KeyQ" }))).toBe(false);
+    // Cyrillic: the key that types а is the F key.
     expect(matches("ctrl + f", key("а", { ctrlKey: true, code: "KeyF" }))).toBe(true);
+  });
+
+  it("ignores key presses that have no key", () => {
+    expect(matches("ctrl + f", new Event("keydown") as KeyboardEvent)).toBe(false);
   });
 });
 
@@ -88,13 +97,16 @@ describe("KeyboardShortcutsService", () => {
     remove.forEach((x) => x());
   });
 
-  it("runs nothing while paused", () => {
-    const remove = add({ key: "left" });
+  it("runs nothing while paused, but still keeps the browser's action away", () => {
+    const remove = [add({ key: "left" }), add({ key: "ctrl + a", preventDefault: true })];
     service.paused.set(true);
     press("ArrowLeft");
+    expect(press("a", { ctrlKey: true, code: "KeyA" }).defaultPrevented).toBe(true);
+    expect(ran).toEqual([]);
+
     service.paused.set(false);
     press("ArrowLeft");
     expect(ran).toEqual(["left"]);
-    remove();
+    remove.forEach((x) => x());
   });
 });
