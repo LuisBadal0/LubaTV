@@ -1,4 +1,4 @@
-import { Component } from "@angular/core";
+import { Component, ChangeDetectionStrategy } from "@angular/core";
 import { UpdateService } from "../update.service";
 import { PlayerFilesService } from "../player-files.service";
 import { megabytes } from "../utils";
@@ -11,6 +11,7 @@ import { megabytes } from "../utils";
     selector: "app-update-prompt",
     templateUrl: "./update-prompt.component.html",
     styleUrl: "./update-prompt.component.css",
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class UpdatePromptComponent {

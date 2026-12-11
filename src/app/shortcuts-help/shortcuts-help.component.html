@@ -1,0 +1,38 @@
+@if (open()) {
+  <div class="help-modal__container" role="dialog" aria-labelledby="shortcuts-help-title">
+    <div class="help-modal">
+      <div class="title">
+        <h3 id="shortcuts-help-title" class="title__text">{{ heading }}</h3>
+      </div>
+      <div class="help-modal__body">
+        @for (group of groups(); track group.label) {
+          <section class="help-modal__list">
+            <h4 class="item-group-label">{{ group.label }}</h4>
+            @for (shortcut of group.shortcuts; track $index) {
+              <div class="item">
+                <div class="description">
+                  <span>{{ shortcut.description }}</span>
+                </div>
+                <div class="keys">
+                  @for (combo of shortcut.keys; track $index; let last = $last) {
+                    <div class="key__container">
+                      @for (key of combo; track $index) {
+                        <span class="key">{{ key }}</span>
+                      }
+                      @if (!last) {
+                        <span class="separator"> / </span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        } @empty {
+          <span>{{ emptyMessage }}</span>
+        }
+      </div>
+    </div>
+    <div class="help-modal__backdrop" (mousedown)="close()"></div>
+  </div>
+}

@@ -6,6 +6,7 @@ import {
   NgZone,
   OnDestroy,
   ViewChild,
+  ChangeDetectionStrategy
 } from "@angular/core";
 import { Router } from "@angular/router";
 import { AllowIn, ShortcutInput } from "ng-keyboard-shortcuts";
@@ -89,6 +90,7 @@ const COUNTRY_CATEGORY_LIMIT = 8;
             transition("hidden => visible", [animate("250ms ease-in")]),
         ]),
     ],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class HomeComponent implements AfterViewInit, OnDestroy {

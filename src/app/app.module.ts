@@ -41,6 +41,7 @@ import { UpdateScreenComponent } from './update-screen/update-screen.component';
 import { ReleaseNotesComponent } from './release-notes/release-notes.component';
 import { WhatsNewModalComponent } from './whats-new-modal/whats-new-modal.component';
 import { WindowControlsComponent } from './window-controls/window-controls.component';
+import { ShortcutsHelpComponent } from './shortcuts-help/shortcuts-help.component';
 
 import { TimeAgoPipe } from "./pipes/time-ago.pipe";
 import { TimeUntilPipe } from './pipes/time-until.pipe';
@@ -82,6 +83,7 @@ import { TimeUntilPipe } from './pipes/time-until.pipe';
     ReleaseNotesComponent,
     WhatsNewModalComponent,
     WindowControlsComponent,
+    ShortcutsHelpComponent,
   ],
   imports: [
     BrowserModule,

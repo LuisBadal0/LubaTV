@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from "@angular/core";
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from "@angular/core";
 import { invoke } from "@tauri-apps/api/core";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { ToastrService } from "ngx-toastr";
@@ -22,6 +22,7 @@ function clock(timestamp: number): string {
   selector: "app-spotlight",
   templateUrl: "./spotlight.component.html",
   styleUrl: "./spotlight.component.css",
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class SpotlightComponent implements OnChanges {

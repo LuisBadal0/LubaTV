@@ -2,7 +2,7 @@
 
 ## Set up
 
-You need [Node.js](https://nodejs.org/) 24 or newer (with npm 11), [Rust](https://www.rust-lang.org/tools/install)
+You need [Node.js](https://nodejs.org/) 24.15 or newer (with npm 11), [Rust](https://www.rust-lang.org/tools/install)
 1.91 or newer, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your
 platform.
 

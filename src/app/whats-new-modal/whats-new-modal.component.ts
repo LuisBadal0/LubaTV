@@ -1,4 +1,4 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, ChangeDetectionStrategy } from "@angular/core";
 import { NgbActiveModal } from "@ng-bootstrap/ng-bootstrap";
 import { MemoryService } from "../memory.service";
 import { changelogSection } from "../release-notes";
@@ -10,6 +10,7 @@ export const CHANGELOG_URL = "CHANGELOG.md";
   selector: "app-whats-new-modal",
   templateUrl: "./whats-new-modal.component.html",
   styleUrl: "./whats-new-modal.component.css",
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class WhatsNewModalComponent implements OnInit {

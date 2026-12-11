@@ -1,7 +1,7 @@
 <ng-keyboard-shortcuts [shortcuts]="shortcuts"></ng-keyboard-shortcuts>
-<ng-keyboard-shortcuts-help [key]="'f1'" [closeKey]="'escape'" [title]="'Help'" />
+<app-shortcuts-help heading="Help" />
 
-<app-sidebar [active]="filters?.view_type" [activeCategory]="openCategory()?.id"
+<app-sidebar [active]="$safeNavigationMigration(filters?.view_type)" [activeCategory]="$safeNavigationMigration(openCategory()?.id)"
   (selectView)="switchMode($event)"></app-sidebar>
 
 <main class="content">
@@ -174,7 +174,7 @@
       <div class="list-wrap">
       <div class="list-layout">
         <app-category-pane class="cat-pane" [filters]="filters" [reloadKey]="categoryPaneKey()"
-          [activeId]="openCategory()?.id" (open)="openFavoriteCategory($event)"></app-category-pane>
+          [activeId]="$safeNavigationMigration(openCategory()?.id)" (open)="openFavoriteCategory($event)"></app-category-pane>
         <div class="tile-grid main list" [@fade]="channelsVisible ? 'visible' : 'hidden'">
           @for (channel of channels; track trackChannel(i, channel); let i = $index) {
             <app-channel-tile [attr.id]="i == 0 ? 'first' : null" variant="row"

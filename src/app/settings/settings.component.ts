@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, NgZone, ViewChild } from "@angular/core";
+import { Component, ElementRef, HostListener, NgZone, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { debounceTime, distinctUntilChanged, fromEvent, map, Subscription } from "rxjs";
 import { Settings } from "../models/settings";
 import { invoke } from "@tauri-apps/api/core";
@@ -23,6 +23,7 @@ const SCROLL_SETTLE_MS = 150;
     selector: "app-settings",
     templateUrl: "./settings.component.html",
     styleUrl: "./settings.component.css",
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class SettingsComponent {
