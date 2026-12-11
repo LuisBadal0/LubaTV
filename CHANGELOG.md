@@ -11,6 +11,10 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- In Settings, scrolling from Sources down to About now highlights Data on the way. Before, the section list jumped from Sources straight to About.
+
 ## [1.8.3] - 2026-12-06
 
 ### Fixed
