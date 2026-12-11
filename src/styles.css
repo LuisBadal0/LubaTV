@@ -639,28 +639,6 @@ select.form-control {
   border-left-color: #60a5fa !important;
 }
 
-/* Keyboard shortcut help (F1) */
-.help-modal__container {
-  .help-modal {
-    background-color: var(--lt-bg-elevated) !important;
-    border: 1px solid var(--lt-border);
-    border-radius: 16px;
-
-    .item {
-      background-color: transparent !important;
-
-      .key {
-        background-color: var(--lt-surface-2) !important;
-        border-radius: 6px;
-      }
-
-      .description {
-        color: var(--lt-text) !important;
-      }
-    }
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,0 +1,104 @@
+/* The F1 help. Same look as ng-keyboard-shortcuts' help with the app's colours on top. */
+/* Over everything on the page, the back-to-top button (1000) included. The page is its own
+   stacking context (#page-scroll), so dialogs and the window buttons still stay on top. */
+.help-modal__container {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* It holds the focus while open, but is the whole window: no focus ring around it. */
+  outline: none;
+}
+
+.help-modal {
+  z-index: 2000;
+  min-width: 420px;
+  max-height: calc(100% - 100px);
+  overflow: auto;
+  padding: 20px;
+  background-color: var(--lt-bg-elevated);
+  border: 1px solid var(--lt-border);
+  border-radius: 16px;
+  box-shadow:
+    0 11px 15px -7px #0003,
+    0 24px 38px 3px #00000024,
+    0 9px 46px 8px #0000001f;
+  animation: help-enter 0.33s cubic-bezier(0, 0, 0.3, 1);
+}
+
+.title {
+  padding: 20px 0;
+}
+
+.title__text {
+  margin: 0;
+  padding: 0;
+}
+
+.help-modal__list {
+  margin-bottom: 1rem;
+}
+
+.item-group-label {
+  text-transform: capitalize;
+}
+
+.item {
+  padding: 12px;
+}
+
+.description {
+  display: inline-block;
+  min-width: 168px;
+  color: var(--lt-text);
+}
+
+.keys {
+  float: right;
+}
+
+.key__container {
+  display: inline-block;
+}
+
+.key {
+  margin-right: 5px;
+  padding: 5px 12px;
+  border: 1px solid #cccccc;
+  border-radius: 6px;
+  background-color: var(--lt-surface-2);
+}
+
+.separator {
+  margin-right: 5px;
+}
+
+.help-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.27);
+  animation: help-fade 1s cubic-bezier(0, 0, 0.3, 1);
+}
+
+@keyframes help-enter {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes help-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

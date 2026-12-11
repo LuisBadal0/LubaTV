@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, NgZone, ViewChild } from "@angular/core";
+import { Component, ElementRef, HostListener, NgZone, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { debounceTime, distinctUntilChanged, fromEvent, map, Subscription } from "rxjs";
 import { Settings } from "../models/settings";
 import { invoke } from "@tauri-apps/api/core";
@@ -23,6 +23,7 @@ const SCROLL_SETTLE_MS = 150;
     selector: "app-settings",
     templateUrl: "./settings.component.html",
     styleUrl: "./settings.component.css",
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class SettingsComponent {
@@ -219,14 +220,26 @@ export class SettingsComponent {
   };
 
   /**
-   * The last section whose top has scrolled up to the reading line. At the end of the page
-   * the last sections can't reach that line, so the last one counts.
+   * The last section whose top has scrolled up to the reading line. The page ends before the
+   * last sections can scroll up to that line, so over the last stretch of scrolling the line
+   * moves down to meet them: each of them is highlighted in turn, and the last one at the end.
    */
   sectionInView(): string | undefined {
     const scroller = pageScroller();
-    if (scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2)
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    if (scroller.scrollTop > 0 && scroller.scrollTop >= maxScroll - 2)
       return this.sections[this.sections.length - 1].id;
-    const line = scroller.getBoundingClientRect().top + ACTIVE_LINE;
+    let line = scroller.getBoundingClientRect().top + ACTIVE_LINE;
+    const last = document.getElementById(this.sections[this.sections.length - 1].id);
+    if (last && maxScroll > 0) {
+      const scrollLeft = maxScroll - scroller.scrollTop;
+      // How far below the reading line the last section's top stays at the end of the page.
+      const shortBy = last.getBoundingClientRect().top - scrollLeft - line;
+      if (shortBy > 0) {
+        const stretch = Math.min(shortBy, maxScroll);
+        line += shortBy * Math.max(0, 1 - scrollLeft / stretch);
+      }
+    }
     let current: string | undefined;
     for (const { id } of this.sections) {
       const element = document.getElementById(id);

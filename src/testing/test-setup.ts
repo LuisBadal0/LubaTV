@@ -1,6 +1,5 @@
 import { NO_ERRORS_SCHEMA, Provider, EnvironmentProviders } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { provideNoopAnimations } from "@angular/platform-browser/animations";
 import { provideRouter } from "@angular/router";
 import { NgbActiveModal } from "@ng-bootstrap/ng-bootstrap";
 import { clearMocks, mockIPC, mockWindows } from "@tauri-apps/api/mocks";
@@ -38,7 +37,6 @@ export function mockTauri(answers: Record<string, unknown> = {}) {
 
 /** Services the app provides at the root and components expect to find. */
 export const TEST_PROVIDERS: (Provider | EnvironmentProviders)[] = [
-  provideNoopAnimations(),
   provideToastr(),
   provideRouter([]),
   NgbActiveModal,

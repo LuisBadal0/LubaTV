@@ -97,7 +97,7 @@ On macOS, Cmd works in place of Ctrl for search and the views.
 
 ## Building from source
 
-You need [Node.js](https://nodejs.org/) 24 or newer (its npm 11 matches `package-lock.json`; the npm 10 in Node 22 rejects it), [Rust](https://www.rust-lang.org/tools/install) 1.91 or newer, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
+You need [Node.js](https://nodejs.org/) 24.15 or newer (Angular 22 requires it; its npm 11 matches `package-lock.json`; the npm 10 in Node 22 rejects it), [Rust](https://www.rust-lang.org/tools/install) 1.91 or newer, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your platform.
 
 ```
 npm ci
@@ -112,7 +112,7 @@ npm run build:windows # Windows: .exe and .msi installers with the player files 
 
 ```
 npm test              # frontend tests, rerun on every change
-npm run test:ci       # frontend tests once, in headless Chrome
+npm run test:ci       # frontend tests once, in jsdom (no browser needed)
 
 cd src-tauri
 cargo fmt --check
@@ -120,7 +120,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test            # add -- --ignored for the tests that need mpv or downloads
 ```
 
-CI runs all of them on every pull request. Without Chrome, point `CHROME_BIN` at another Chromium browser, such as Edge.
+CI runs all of them on every pull request.
 
 To try a change in the app without touching your library (Windows), run `pwsh -File scripts/verify/start.ps1 -Fresh`: it uses a temporary data folder and a made-up playlist. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 

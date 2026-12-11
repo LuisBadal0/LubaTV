@@ -68,7 +68,7 @@ describe("UpdateScreenComponent", () => {
     fixture.detectChanges();
     expect(document.activeElement?.textContent).toContain("Try again");
 
-    const install = spyOn(updates, "install");
+    const install = vi.spyOn(updates, "install").mockResolvedValue();
     page.querySelector<HTMLButtonElement>(".actions .btn-primary")!.click();
     expect(install).toHaveBeenCalled();
   });
@@ -105,7 +105,7 @@ describe("UpdateScreenComponent", () => {
     const button = document.createElement("button");
     controls.appendChild(button);
     document.body.appendChild(controls);
-    const pressed = jasmine.createSpy("window button key");
+    const pressed = vi.fn().mockName("window button key");
     button.addEventListener("keydown", pressed);
 
     button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -116,7 +116,7 @@ describe("UpdateScreenComponent", () => {
 
   it("keeps the pages' shortcuts from acting behind it", () => {
     show("downloading", 10);
-    const behind = jasmine.createSpy("page shortcut");
+    const behind = vi.fn().mockName("page shortcut");
     document.addEventListener("keydown", behind);
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     document.removeEventListener("keydown", behind);
@@ -126,10 +126,10 @@ describe("UpdateScreenComponent", () => {
   it("closes a failed update with Escape, but not one that is still running", () => {
     show("downloading", 10);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect(updates.updating).toBeTrue();
+    expect(updates.updating).toBe(true);
 
     show("error", 10);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect(updates.updating).toBeFalse();
+    expect(updates.updating).toBe(false);
   });
 });

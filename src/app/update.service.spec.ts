@@ -1,3 +1,4 @@
+import type { Mock } from "vitest";
 import { TestBed } from "@angular/core/testing";
 import { DownloadEvent } from "@tauri-apps/plugin-updater";
 import { UpdateService } from "./update.service";
@@ -8,16 +9,17 @@ function fakeUpdate(options: { failDownload?: boolean; failInstall?: boolean } =
   return {
     version: "9.9.9",
     body: "### Fixed\n\n- Something",
-    download: jasmine
-      .createSpy("download")
-      .and.callFake(async (onEvent: (e: DownloadEvent) => void) => {
+    download: vi
+      .fn()
+      .mockName("download")
+      .mockImplementation(async (onEvent: (e: DownloadEvent) => void) => {
         onEvent({ event: "Started", data: { contentLength: 10485760 } });
         onEvent({ event: "Progress", data: { chunkLength: 4194304 } });
         if (options.failDownload) throw "connection reset";
         onEvent({ event: "Progress", data: { chunkLength: 6291456 } });
         onEvent({ event: "Finished" });
       }),
-    install: jasmine.createSpy("install").and.callFake(async () => {
+    install: vi.fn().mockName("install").mockImplementation(async () => {
       if (options.failInstall) throw "installer could not start";
     }),
   };
@@ -25,17 +27,21 @@ function fakeUpdate(options: { failDownload?: boolean; failInstall?: boolean } =
 
 describe("UpdateService", () => {
   let service: UpdateService;
-  let notification: jasmine.Spy;
+  let notification: Mock;
 
   beforeEach(() => {
     mockTauri({ "plugin:notification|is_permission_granted": true });
-    // The browser's own Notification is what the plugin uses to show one.
-    notification = spyOn(window as any, "Notification");
+    // The browser's own Notification is what the plugin uses to show one. jsdom has
+    // none, so it is put in place here and taken away after each test.
+    notification = vi.fn();
+    vi.stubGlobal("Notification", notification);
     Object.defineProperty(notification, "permission", { value: "default" });
     TestBed.configureTestingModule({});
     service = TestBed.inject(UpdateService);
     service.installNoticeMs = 0;
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   function offer(update: ReturnType<typeof fakeUpdate>) {
     (service as any).update = update;
@@ -47,25 +53,25 @@ describe("UpdateService", () => {
     const update = fakeUpdate();
     offer(update);
     const seen: string[] = [];
-    update.download.and.callFake(async (onEvent: (e: DownloadEvent) => void) => {
+    update.download.mockImplementation(async (onEvent: (e: DownloadEvent) => void) => {
       onEvent({ event: "Started", data: { contentLength: 10485760 } });
       onEvent({ event: "Progress", data: { chunkLength: 4194304 } });
       seen.push(`${service.state} ${service.progress}% ${service.received}/${service.total}`);
       onEvent({ event: "Progress", data: { chunkLength: 6291456 } });
       onEvent({ event: "Finished" });
     });
-    update.install.and.callFake(async () => {
+    update.install.mockImplementation(async () => {
       seen.push(`${service.state} ${service.progress}%`);
     });
 
     await service.install();
 
     expect(seen).toEqual(["downloading 40% 4194304/10485760", "installing 100%"]);
-    expect(service.updating).toBeTrue();
+    expect(service.updating).toBe(true);
     expect(update.install).toHaveBeenCalledTimes(1);
     expect(notification).toHaveBeenCalledWith(
       "Installing LubaTV 9.9.9",
-      jasmine.objectContaining({ body: "LubaTV reopens by itself in a few seconds." }),
+      expect.objectContaining({ body: "LubaTV reopens by itself in a few seconds." }),
     );
   });
 
@@ -79,10 +85,10 @@ describe("UpdateService", () => {
     expect(service.failedStep).toBe("download");
     expect(service.error).toContain("connection reset");
     expect(update.install).not.toHaveBeenCalled();
-    expect(service.updating).toBeTrue();
+    expect(service.updating).toBe(true);
 
     service.closeUpdate();
-    expect(service.updating).toBeFalse();
+    expect(service.updating).toBe(false);
     expect(service.state).toBe("available");
     expect(service.error).toBeUndefined();
   });
@@ -97,7 +103,7 @@ describe("UpdateService", () => {
     expect(service.failedStep).toBe("install");
     expect(service.error).toContain("installer could not start");
 
-    update.install.and.resolveTo();
+    update.install.mockResolvedValue(undefined);
     await service.install();
 
     expect(update.download).toHaveBeenCalledTimes(1);
@@ -114,7 +120,7 @@ describe("UpdateService", () => {
       return cmd == "plugin:notification|is_permission_granted" ? true : null;
     });
     const update = fakeUpdate();
-    update.install.and.callFake(async () => {
+    update.install.mockImplementation(async () => {
       calls.push("install");
     });
     offer(update);
@@ -140,6 +146,6 @@ describe("UpdateService", () => {
     service.updating = true;
     service.state = "downloading";
     service.closeUpdate();
-    expect(service.updating).toBeTrue();
+    expect(service.updating).toBe(true);
   });
 });

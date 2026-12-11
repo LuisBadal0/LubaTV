@@ -1,4 +1,4 @@
-import { Component, HostListener, isDevMode } from "@angular/core";
+import { Component, HostListener, isDevMode, ChangeDetectionStrategy } from "@angular/core";
 import { DownloadService } from "./download.service";
 import { UpdateService } from "./update.service";
 import { PlayerFilesService } from "./player-files.service";
@@ -7,6 +7,7 @@ import { PlayerFilesService } from "./player-files.service";
     selector: "app-root",
     templateUrl: "./app.component.html",
     styleUrl: "./app.component.css",
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class AppComponent {

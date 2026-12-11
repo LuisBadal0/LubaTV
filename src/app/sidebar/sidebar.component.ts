@@ -27,7 +27,7 @@ export function sourceColor(id?: number): string {
     selector: "app-sidebar",
     templateUrl: "./sidebar.component.html",
     styleUrl: "./sidebar.component.css",
-    changeDetection: ChangeDetectionStrategy.Default,
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
 export class SidebarComponent {

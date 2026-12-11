@@ -11,7 +11,7 @@
     <div class="wide-plate" [class.cover]="fillsPlate()" [attr.style]="tintStyle">
       @if (channel?.image && showImage) {
         <img class="logo-img" (error)="showImage = false" loading="lazy" decoding="async"
-          [src]="channel?.image" alt="" />
+          [src]="$safeNavigationMigration(channel?.image)" alt="" />
       }
       @if (!channel?.image || !showImage) {
         <span class="logo"><span class="initials">{{ initials }}</span></span>
@@ -34,7 +34,7 @@
       <span class="logo sm">
         @if (channel?.image && showImage) {
           <img (error)="showImage = false" loading="lazy" decoding="async"
-            [src]="channel?.image" alt="" />
+            [src]="$safeNavigationMigration(channel?.image)" alt="" />
         }
         @if (!channel?.image || !showImage) {
           <span class="initials">{{ initials }}</span>
@@ -92,7 +92,7 @@
       }
       @if (channel?.image && showImage) {
         <img class="logo-img" (error)="showImage = false" loading="lazy"
-          decoding="async" [src]="channel?.image" alt="" />
+          decoding="async" [src]="$safeNavigationMigration(channel?.image)" alt="" />
       }
       @if (!channel?.image || !showImage) {
         <span class="logo"><span class="initials">{{ initials }}</span></span>
@@ -132,8 +132,8 @@
       "Add to favorites" }}
     </button>
     <button [hidden]="!isGroup()" mat-menu-item (click)="memory.toggleFavoriteGroup(channel!)">
-      <app-icon [name]="memory.isFavoriteGroup(channel?.id) ? 'starOff' : 'star'" />{{
-      memory.isFavoriteGroup(channel?.id) ? "Remove from sidebar" : "Add to sidebar" }}
+      <app-icon [name]="memory.isFavoriteGroup($safeNavigationMigration(channel?.id)) ? 'starOff' : 'star'" />{{
+      memory.isFavoriteGroup($safeNavigationMigration(channel?.id)) ? "Remove from sidebar" : "Add to sidebar" }}
     </button>
     <button [hidden]="!isLivestream()" mat-menu-item (click)="record()"><app-icon name="record" />Record</button>
     <button [hidden]="!isMovie() || downloading" mat-menu-item (click)="downloadVod()">

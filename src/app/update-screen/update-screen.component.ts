@@ -1,4 +1,4 @@
-import { AfterViewChecked, Component, ElementRef, OnDestroy, ViewChild } from "@angular/core";
+import { AfterViewChecked, Component, ElementRef, OnDestroy, ViewChild, ChangeDetectionStrategy } from "@angular/core";
 import { UpdateService } from "../update.service";
 import { megabytes } from "../utils";
 
@@ -13,6 +13,7 @@ type StepState = "pending" | "active" | "done" | "failed";
   selector: "app-update-screen",
   templateUrl: "./update-screen.component.html",
   styleUrl: "./update-screen.component.css",
+  changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class UpdateScreenComponent implements AfterViewChecked, OnDestroy {
