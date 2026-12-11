@@ -2,6 +2,7 @@ import { Component, HostListener, ViewChild } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
 import { KeyboardShortcutsModule, ShortcutInput } from "ng-keyboard-shortcuts";
+import { MemoryService } from "../memory.service";
 import { ShortcutsHelpComponent, parseKeys } from "./shortcuts-help.component";
 
 // The real ng-keyboard-shortcuts module, as the home screen uses it, so an Angular update
@@ -21,8 +22,8 @@ class HostComponent {
 
   @HostListener("document:keydown", ["$event"])
   onKeyDown(event: KeyboardEvent) {
-    if (this.help.owns(event)) return;
-    if (["Escape", "Backspace", "BrowserBack"].includes(event.key)) this.pageKeys.push(event.key);
+    if (!["Escape", "Backspace", "BrowserBack"].includes(event.key)) return;
+    if (!this.help.owns(event)) this.pageKeys.push(event.key);
   }
 
   shortcuts: ShortcutInput[] = [
@@ -37,13 +38,18 @@ describe("ShortcutsHelpComponent", () => {
   let fixture: ComponentFixture<HostComponent>;
   let page: HTMLElement;
   let dialogOpen: boolean;
+  let memory: { currentContextMenu?: { menuOpen: boolean } };
 
   beforeEach(async () => {
     dialogOpen = false;
+    memory = {};
     await TestBed.configureTestingModule({
       declarations: [HostComponent, ShortcutsHelpComponent],
       imports: [KeyboardShortcutsModule.forRoot()],
-      providers: [{ provide: NgbModal, useValue: { hasOpenModals: () => dialogOpen } }],
+      providers: [
+        { provide: NgbModal, useValue: { hasOpenModals: () => dialogOpen } },
+        { provide: MemoryService, useValue: memory },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
     page = fixture.nativeElement;
@@ -53,8 +59,13 @@ describe("ShortcutsHelpComponent", () => {
     fixture.detectChanges();
   });
 
-  function press(key: string, target: EventTarget = document, init: KeyboardEventInit = {}) {
-    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+  function press(
+    key: string,
+    target: EventTarget = document,
+    init: KeyboardEventInit = {},
+    type = "keydown",
+  ) {
+    const event = new KeyboardEvent(type, { key, bubbles: true, cancelable: true, ...init });
     target.dispatchEvent(event);
     fixture.detectChanges();
     return event;
@@ -116,14 +127,61 @@ describe("ShortcutsHelpComponent", () => {
     expect(fixture.componentInstance.help.owns(new KeyboardEvent("keydown", { key: "Escape" }))).toBe(false);
   });
 
-  it("doesn't open behind a dialog", () => {
+  it("doesn't open behind a dialog or a context menu", () => {
     dialogOpen = true;
     expect(press("F1").defaultPrevented).toBe(true);
     expect(page.querySelector(".help-modal")).toBeNull();
 
     dialogOpen = false;
+    memory.currentContextMenu = { menuOpen: true };
+    press("F1");
+    expect(page.querySelector(".help-modal")).toBeNull();
+
+    memory.currentContextMenu.menuOpen = false;
     press("F1");
     expect(page.querySelector(".help-modal")).not.toBeNull();
+  });
+
+  it("lets a dialog or a context menu opened over it take Escape", () => {
+    press("F1");
+    dialogOpen = true;
+    expect(press("Escape").defaultPrevented).toBe(false);
+    dialogOpen = false;
+    memory.currentContextMenu = { menuOpen: true };
+    press("BrowserBack");
+
+    expect(page.querySelector(".help-modal")).not.toBeNull();
+    expect(fixture.componentInstance.pageKeys).toEqual(["Escape", "BrowserBack"]);
+  });
+
+  it("closes with Escape from a field, and leaves Backspace to the field", () => {
+    const field = page.querySelector("#field")!;
+    press("F1");
+    expect(press("Backspace", field).defaultPrevented).toBe(false);
+    expect(page.querySelector(".help-modal")).not.toBeNull();
+
+    expect(press("Escape", field).defaultPrevented).toBe(true);
+    expect(page.querySelector(".help-modal")).toBeNull();
+  });
+
+  it("closes with Shift+Escape too", () => {
+    press("F1");
+    press("Escape", document, { shiftKey: true });
+
+    expect(page.querySelector(".help-modal")).toBeNull();
+    expect(fixture.componentInstance.pageKeys).toEqual([]);
+  });
+
+  it("keeps a held closing key from the page behind until it is let go", () => {
+    press("F1");
+    press("BrowserBack");
+    press("BrowserBack", document, { repeat: true });
+    press("BrowserBack", document, { repeat: true });
+    expect(fixture.componentInstance.pageKeys).toEqual([]);
+
+    press("BrowserBack", document, {}, "keyup");
+    press("BrowserBack");
+    expect(fixture.componentInstance.pageKeys).toEqual(["BrowserBack"]);
   });
 
   it("leaves keys typed into a field alone", () => {

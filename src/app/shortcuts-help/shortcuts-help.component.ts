@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, HostListener, Input, OnDestroy, computed, inject, signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { MemoryService } from "../memory.service";
 import { KeyboardShortcutsHelpService } from "ng-keyboard-shortcuts";
 
 /** A registered shortcut as the help lists it. */
@@ -65,6 +66,11 @@ const TYPING_TARGETS = ["INPUT", "TEXTAREA", "SELECT"];
 /** Keys that close the help: the ones that go back elsewhere, a TV remote's Back included. */
 const CLOSE_KEYS = ["Escape", "BrowserBack", "Backspace"];
 
+function isTyping(event: Event): boolean {
+  const target = event.target as HTMLElement | null;
+  return !!target && TYPING_TARGETS.includes(target.nodeName);
+}
+
 /**
  * The F1 help: every keyboard shortcut registered through ng-keyboard-shortcuts, with its
  * description. Replaces ng-keyboard-shortcuts' own help component, which needs
@@ -86,33 +92,57 @@ export class ShortcutsHelpComponent implements OnDestroy {
   readonly groups = computed(() => groupShortcuts(this.registered()));
   readonly open = signal(false);
   private readonly modals = inject(NgbModal);
+  private readonly memory = inject(MemoryService);
+  /** The key press that last opened or closed the help, for listeners that run after it. */
   private handled?: Event;
+  /** The key that closed the help, while it is held down: its repeats belong to the help. */
+  private closedWith?: string;
 
   @HostListener("document:keydown", ["$event"])
   onKeyDown(event: KeyboardEvent) {
-    const target = event.target as HTMLElement | null;
-    if (target && TYPING_TARGETS.includes(target.nodeName)) return;
-    // Only the bare key, pressed once: holding F1 doesn't flicker the help, Ctrl+F1 isn't F1.
-    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (!event.repeat) this.closedWith = undefined;
     if (event.key === "F1") {
+      // Only the bare key, pressed once, outside a field: holding F1 doesn't flicker the
+      // help, and Ctrl+F1 isn't F1.
+      if (isTyping(event) || event.repeat) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      // A dialog keeps the keyboard: the help would open underneath it.
-      if (!this.open() && this.modals.hasOpenModals()) return;
+      // A dialog or a context menu keeps the keyboard: the help would open underneath it.
+      if (!this.open() && this.somethingOnTop()) return;
       this.handled = event;
       this.toggle();
-    } else if (CLOSE_KEYS.includes(event.key) && this.open()) {
+    } else if (this.closesWith(event)) {
       event.preventDefault();
       this.handled = event;
+      this.closedWith = event.key;
       this.close();
     }
   }
 
+  @HostListener("document:keyup", ["$event"])
+  onKeyUp(event: KeyboardEvent) {
+    if (event.key === this.closedWith) this.closedWith = undefined;
+  }
+
   /**
-   * Whether a key press belongs to the help: it is open, or the key just opened or closed
-   * it. The page behind ignores these, whichever listener runs first.
+   * Whether the page behind should leave a key press alone: the help closes with it (or
+   * just did, whichever listener runs first), or it repeats the key that closed the help.
    */
-  owns(event: Event): boolean {
-    return this.open() || event === this.handled;
+  owns(event: KeyboardEvent): boolean {
+    if (event === this.handled || this.closesWith(event)) return true;
+    return event.repeat && event.key === this.closedWith;
+  }
+
+  /** Escape or Back while the help is on top. Backspace typed into a field deletes text. */
+  private closesWith(event: KeyboardEvent): boolean {
+    if (!this.open() || event.repeat || !CLOSE_KEYS.includes(event.key)) return false;
+    if (event.key === "Backspace" && isTyping(event)) return false;
+    // A dialog or a context menu opened over the help gets the key first.
+    return !this.somethingOnTop();
+  }
+
+  private somethingOnTop(): boolean {
+    return this.modals.hasOpenModals() || !!this.memory.currentContextMenu?.menuOpen;
   }
 
   toggle() {
