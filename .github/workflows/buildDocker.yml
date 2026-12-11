@@ -1,9 +1,8 @@
 name: Publish Docker Image to GHCR
 
 # Publishes ghcr.io/luisbadal0/lubatv:<version> and :latest when main has a version
-# that has no image yet, the same rule the release workflow uses for GitHub releases.
-# Merges that keep the version publish nothing. Run it by hand to rebuild the current
-# version's image.
+# that has no image yet. Merges that keep the version publish nothing. Run it by hand
+# to rebuild the current version's image.
 
 on:
   push:
