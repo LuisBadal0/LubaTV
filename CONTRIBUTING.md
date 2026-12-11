@@ -98,9 +98,13 @@ When it merges, CI publishes:
 - The Docker image `ghcr.io/luisbadal0/lubatv:<version>`.
 
 CI's **Check version** job fails when the current version has no dated `CHANGELOG.md` section
-with at least one bullet (`.github/scripts/release-notes.sh`). A version that is already
-released is not published again. For an urgent fix, open the release pull request right after
-the fix merges. Don't create tags or releases by hand.
+with at least one bullet (`.github/scripts/release-notes.sh`). Only the push that changes the
+version publishes it, and a version that is already released is not published again: pull
+requests merged while a release waits for approval don't ask for another one. If the release
+run fails, re-run it. If it can no longer be re-run, run **Build and Release** by hand on `main`
+(Actions → Run workflow): it publishes the current version if it has no release yet, after the
+same approval. For an urgent fix, open the release pull request right after the fix merges.
+Don't create tags or releases by hand.
 
 Merging the release pull request builds everything, then waits for the maintainer to approve the
 `release` environment run, which signs the update installers and publishes. The update installers
