@@ -17,6 +17,7 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 - F1 no longer opens the keyboard shortcuts help behind an open dialog or menu, where it stopped the dialog from scrolling.
 - While the keyboard shortcuts help (F1) is open, the arrow keys, Enter, Tab and the Ctrl shortcuts no longer act on the screen behind it.
 - The keyboard shortcuts help (F1) no longer lists the same keys twice, such as Ctrl+F.
+- In Settings, scrolling from Sources down to About now highlights Data on the way. Before, the section list jumped from Sources straight to About.
 
 ## [1.8.3] - 2026-12-06
 
