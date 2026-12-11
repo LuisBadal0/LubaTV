@@ -6,10 +6,10 @@ import {
   NgZone,
   OnDestroy,
   ViewChild,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
+  inject,
 } from "@angular/core";
 import { Router } from "@angular/router";
-import { AllowIn, ShortcutInput } from "ng-keyboard-shortcuts";
 import {
   Subscription,
   debounceTime,
@@ -52,6 +52,7 @@ import { BulkActionType } from '../models/bulkActionType';
 import { Country, findCountry, splitCountryPrefix } from "../countries";
 import { EPG } from "../models/epg";
 import { ShortcutsHelpComponent } from "../shortcuts-help/shortcuts-help.component";
+import { KeyboardShortcutsService } from "../keyboard-shortcuts.service";
 
 /** A row of a favorite category's first items on the All view. */
 interface Shelf {
@@ -101,7 +102,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   readonly mediaTypeEnum = MediaType;
   @ViewChild("search") search!: ElementRef;
   @ViewChild(ShortcutsHelpComponent) help?: ShortcutsHelpComponent;
-  shortcuts: ShortcutInput[] = [];
+  private readonly keyboard = inject(KeyboardShortcutsService);
+  private removeShortcuts?: () => void;
   focus: number = 0;
   focusArea = FocusArea.Tiles;
   viewType = ViewMode.All;
@@ -800,47 +802,47 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         .subscribe(() => this.removeCountry()),
     );
 
-    this.shortcuts.push(
+    this.removeShortcuts = this.keyboard.add([
       {
         key: ["ctrl + f", "ctrl + space", "cmd + f"],
         label: "Search",
         description: "Go to search",
         preventDefault: true,
-        allowIn: [AllowIn.Input],
-        command: (_) => this.focusSearch(),
+        allowInInput: true,
+        command: () => this.focusSearch(),
       },
       {
         key: ["ctrl + a", "cmd + a"],
         label: "Switching modes",
         description: "Selects the all channels view",
         preventDefault: true,
-        command: async (_) => await this.switchMode(this.viewModeEnum.All),
+        command: async () => await this.switchMode(this.viewModeEnum.All),
       },
       {
         key: ["ctrl + s", "cmd + s"],
         label: "Switching modes",
         description: "Selects the categories view",
-        command: async (_) => await this.switchMode(this.viewModeEnum.Categories),
+        command: async () => await this.switchMode(this.viewModeEnum.Categories),
       },
       {
         key: ["ctrl + d", "cmd + d"],
         label: "Switching modes",
         description: "Selects the history view",
-        command: async (_) => await this.switchMode(this.viewModeEnum.History),
+        command: async () => await this.switchMode(this.viewModeEnum.History),
       },
       {
         key: ["ctrl + r", "cmd + r"],
         label: "Switching modes",
         description: "Selects the favorites view",
-        command: async (_) => await this.switchMode(this.viewModeEnum.Favorites),
+        command: async () => await this.switchMode(this.viewModeEnum.Favorites),
       },
       {
         key: "ctrl + q",
         label: "Media Type Filters",
         description: "Enable/Disable livestreams",
         preventDefault: true,
-        allowIn: [AllowIn.Input],
-        command: async (_) => {
+        allowInInput: true,
+        command: async () => {
           this.chkLiveStream = !this.chkLiveStream;
           this.updateMediaTypes(MediaType.livestream);
         },
@@ -850,8 +852,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         label: "Media Type Filters",
         description: "Enable/Disable movies",
         preventDefault: true,
-        allowIn: [AllowIn.Input],
-        command: async (_) => {
+        allowInInput: true,
+        command: async () => {
           this.chkMovie = !this.chkMovie;
           this.updateMediaTypes(MediaType.movie);
         },
@@ -861,8 +863,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         label: "Media Type Filters",
         description: "Enable/Disable series",
         preventDefault: true,
-        allowIn: [AllowIn.Input],
-        command: async (_) => {
+        allowInInput: true,
+        command: async () => {
           this.chkSerie = !this.chkSerie;
           this.updateMediaTypes(MediaType.serie);
         },
@@ -871,33 +873,33 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         key: "left",
         label: "Navigation",
         description: "Go left",
-        allowIn: [AllowIn.Input],
-        command: async (_) => await this.nav("ArrowLeft"),
+        allowInInput: true,
+        command: async () => await this.nav("ArrowLeft"),
       },
       {
         key: "right",
         label: "Navigation",
         description: "Go right",
-        allowIn: [AllowIn.Input],
-        command: async (_) => await this.nav("ArrowRight"),
+        allowInInput: true,
+        command: async () => await this.nav("ArrowRight"),
       },
       {
         key: "up",
         label: "Navigation",
         description: "Go up",
-        allowIn: [AllowIn.Input],
+        allowInInput: true,
         preventDefault: true,
-        command: async (_) => await this.nav("ArrowUp"),
+        command: async () => await this.nav("ArrowUp"),
       },
       {
         key: "down",
         label: "Navigation",
         description: "Go down",
-        allowIn: [AllowIn.Input],
+        allowInInput: true,
         preventDefault: true,
-        command: async (_) => await this.nav("ArrowDown"),
+        command: async () => await this.nav("ArrowDown"),
       },
-    );
+    ]);
   }
 
   toggleMediaType(mediaType: MediaType) {
@@ -1186,7 +1188,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     return Array.from(this.memory.Sources.values()).findIndex((x) => x.source_type == SourceType.Xtream) != -1;
   }
 
-  //Temporary solution because the ng-keyboard-shortcuts library doesn't seem to support ESC
+  // Escape, Back and Backspace go back; Tab moves between the areas of the screen.
   @HostListener("document:keydown", ["$event"])
   onKeyDown(event: KeyboardEvent) {
     if (
@@ -1198,7 +1200,8 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
       if (!this.help?.owns(event)) this.goBackHotkey();
       event.preventDefault();
     }
-    if (event.key == "Tab" && !this.memory.ModalRef) {
+    // While the F1 help is open, it keeps the focus.
+    if (event.key == "Tab" && !this.memory.ModalRef && !this.help?.open()) {
       event.preventDefault();
       this.nav(event.shiftKey ? "ShiftTab" : "Tab");
     }
@@ -1221,6 +1224,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
     cancelAnimationFrame(this.scrollFrame);
     clearTimeout(this.epgTimer);
     this.subscriptions.forEach((x) => x.unsubscribe());
+    this.removeShortcuts?.();
   }
 
   async toggleKeywords() {
