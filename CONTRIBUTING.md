@@ -63,7 +63,8 @@ Code runs them from `.claude/settings.json` and Codex from `.codex/hooks.json`. 
 to trust the project's hooks the first time, and again after they change (`/hooks`). On
 Windows both run the shell scripts with Git Bash, which must be installed.
 `node --test .claude/hooks/` tests the Rust formatting hook. Reviews follow
-[REVIEW.md](REVIEW.md); change it, tests, CI or hooks in their own pull request.
+[REVIEW.md](REVIEW.md); change it, CI or hooks in their own pull request. Tests for a change go
+in the same pull request as the change.
 
 ## Branches and pull requests
 

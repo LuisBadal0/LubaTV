@@ -100,8 +100,10 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
   passing.
 - Prefer tests that use the feature end to end. For code with clear rules (parsing, encoding,
   migrations), add property tests.
-- A change never edits its own checks: do not change tests, CI, hooks or `REVIEW.md` to make it
-  pass. Changes to them get their own PR.
+- A change never loosens its own checks: don't weaken, skip or delete tests, or change CI, hooks
+  or `REVIEW.md`, to make it pass. Changes to CI, hooks and `REVIEW.md` get their own PR. New
+  tests for the change belong in the same PR, and so do updates to tests for behaviour it
+  changes on purpose; **Checks** says why each existing test changed.
 - When the same mistake turns up in two PRs, turn it into a test, a CI check or a line in
   `REVIEW.md`.
 - After three attempts at the same failing check, stop and ask the owner.
