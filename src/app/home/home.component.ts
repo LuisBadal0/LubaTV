@@ -29,7 +29,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { Source } from "../models/source";
 import { Filters } from "../models/filters";
 import { SourceType } from "../models/sourceType";
-import { animate, state, style, transition, trigger } from "@angular/animations";
 import { ErrorService } from "../error.service";
 import { Settings } from "../models/settings";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -70,28 +69,6 @@ const COUNTRY_CATEGORY_LIMIT = 8;
     selector: "app-home",
     templateUrl: "./home.component.html",
     styleUrl: "./home.component.css",
-    animations: [
-        trigger("fadeInOut", [
-            transition(":enter", [
-                style({ opacity: 0, height: 0, padding: "0", margin: "0" }),
-                animate("250ms", style({ opacity: 1, height: "*", padding: "*", margin: "*" })),
-            ]),
-            transition(":leave", [
-                style({ opacity: 1, height: "*", padding: "*", margin: "*" }),
-                animate("250ms", style({ opacity: 0, height: 0, padding: "0", margin: "0" })),
-            ]),
-        ]),
-        trigger("fade", [
-            state("visible", style({
-                opacity: 1,
-            })),
-            state("hidden", style({
-                opacity: 0,
-            })),
-            transition("visible => hidden", [animate("250ms ease-out")]),
-            transition("hidden => visible", [animate("250ms ease-in")]),
-        ]),
-    ],
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: false
 })
