@@ -48,6 +48,7 @@ testem.log
 credentials*.json
 tokens*.json
 private/
+secrets/
 
 # Installers go on GitHub Releases; logs can hold provider credentials
 *.exe
