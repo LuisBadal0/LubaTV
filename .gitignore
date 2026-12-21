@@ -37,6 +37,26 @@ yarn-error.log
 testem.log
 /typings
 
+# Secrets and account data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials*.json
+tokens*.json
+private/
+
+# Installers go on GitHub Releases; logs can hold provider credentials
+*.exe
+*.msi
+*.deb
+*.rpm
+*.zip
+*.log
+
 # Claude Code: personal settings stay local; skills in .claude/skills are shared
 .claude/settings.local.json
 

@@ -57,14 +57,15 @@ Tests never use real IPTV accounts or playlists: use made-up addresses and fixtu
 Before opening a pull request, run the change as a user would and write what you ran and saw
 in **Checks**. For agents this is the `verify` skill in `.claude/skills/verify/`. The scripts
 in `.claude/hooks/` install dependencies when an agent session starts (`setup.sh`), format each
-Rust file the agent edits (`format-rust.mjs`), and run the fast checks whenever the agent
-finishes with uncommitted changes, sending it back to fix failures (`run-checks.sh`). Claude
-Code runs them from `.claude/settings.json` and Codex from `.codex/hooks.json`. Codex asks you
-to trust the project's hooks the first time, and again after they change (`/hooks`). On
-Windows both run the shell scripts with Git Bash, which must be installed.
-`node --test .claude/hooks/` tests the Rust formatting hook. Reviews follow
-[REVIEW.md](REVIEW.md); change it, CI or hooks in their own pull request. Tests for a change go
-in the same pull request as the change.
+Rust file the agent edits (`format-rust.mjs`), and run the tests and other fast checks whenever
+the agent finishes with uncommitted changes or commits it hasn't pushed, sending it back to fix
+failures (`run-checks.sh`). CI checks what is pushed, once it has a pull request. Claude Code
+runs the scripts from `.claude/settings.json` and Codex from `.codex/hooks.json`. Codex asks you
+to trust the project's hooks the first time, and again after they change (`/hooks`). On Windows
+both run the shell scripts with Git Bash, which must be installed.
+`bash .claude/hooks/test-hooks.sh` and `node --test .claude/hooks/format-rust.test.mjs` test the
+scripts; CI runs both. Reviews follow [REVIEW.md](REVIEW.md); change it, CI or hooks in their own
+pull request. Tests for a change go in the same pull request as the change.
 
 ## Branches and pull requests
 

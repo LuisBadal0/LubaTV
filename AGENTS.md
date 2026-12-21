@@ -83,7 +83,7 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
   **Version** is "No version change" except in a release PR.
 - When one PR builds on another, base its branch on the other and say "Stacked on #N" at
   the top of the body.
-- Before opening a PR, review the diff with fresh context: `/code-review`, plus
+- Before opening a PR, review the diff with fresh context: `/code-review high`, plus
   `/security-review` when the change touches credentials, network code, SQL, the updater or
   CI. `REVIEW.md` says what counts as a problem here. Fix what it finds, or say in **Checks**
   why a finding stays.
@@ -110,10 +110,12 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
 - Agent hooks run in Claude Code (`.claude/settings.json`) and Codex (`.codex/hooks.json`;
   Codex asks to trust them the first time, `/hooks`). `setup.sh` runs `npm ci` when a
   session starts without `node_modules`. `format-rust.mjs` runs `rustfmt` on each edited
-  Rust file and does nothing when rustfmt isn't installed; CI still runs
-  `cargo fmt --check`. Before the agent stops, `run-checks.sh` runs the TypeScript type
-  check, `cargo fmt --check` and `cargo clippy`, and sends the agent back if they fail.
-  `node --test .claude/hooks/` tests the Rust formatting hook.
+  Rust file and does nothing when rustfmt isn't installed. When the agent stops with
+  uncommitted changes or commits it hasn't pushed, `run-checks.sh` runs the TypeScript type
+  check, `npm run test:ci`, `cargo fmt --check`, `cargo clippy` and `cargo test`, and sends
+  the agent back if they fail. `bash .claude/hooks/test-hooks.sh` tests `run-checks.sh` and
+  `node --test .claude/hooks/format-rust.test.mjs` tests the formatting hook; CI's **Check
+  version** job runs both.
 - Keep real secrets outside the project folder. The deny rules in `.claude/settings.json`
   stop Claude's file tools and simple shell reads (`cat`, `head`, `tail`) of secret files,
   but a script or a search can still open them, and Codex has no such rules.
