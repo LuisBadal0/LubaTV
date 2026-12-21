@@ -73,8 +73,9 @@ in the same pull request as the change.
 - Open a pull request against `main` of `LuisBadal0/LubaTV`. This repository is a fork, so pass
   `-R LuisBadal0/LubaTV --base main` to `gh pr create`.
 - Fill in the template: **Changes**, **Checks** (including the risk and how to undo the
-  change) and **Version**. CI must pass: `main` only accepts a merge once **Check version** and
-  both **build** jobs succeed. Pull requests are squash-merged.
+  change) and **Version**. CI must pass: `main` only accepts a merge once **Check version**,
+  **Unit tests**, **Format, lint and test** and both **build** jobs succeed. Pull requests are
+  squash-merged.
 - [REVIEW.md](REVIEW.md) lists what reviewers look for here, such as credentials in logs and
   SQL built from values.
 - If users will notice the change, add a bullet under **Unreleased** in

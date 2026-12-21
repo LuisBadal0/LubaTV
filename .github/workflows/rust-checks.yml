@@ -5,14 +5,15 @@ name: Rust checks
 #   cargo fmt --check
 #   cargo clippy --all-targets -- -D warnings
 #   cargo test
+#
+# "Format, lint and test" is a required check on main: keep the job's name, and don't
+# filter pull_request by paths or branches. A required check that doesn't run blocks
+# the pull request.
 
 on:
   push:
-    branches: ["**"]
-    paths: ["src-tauri/**", ".github/workflows/rust-checks.yml"]
-  pull_request:
     branches: ["main"]
-    paths: ["src-tauri/**", ".github/workflows/rust-checks.yml"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
