@@ -117,8 +117,8 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
 - Keep real secrets outside the project folder. The deny rules in `.claude/settings.json`
   stop Claude's file tools and simple shell reads (`cat`, `head`, `tail`) of secret files,
   but a script or a search can still open them, and Codex has no such rules.
-- `main` is protected: merging needs **Check version** and both **build** jobs to pass, and
-  force-pushes are refused.
+- `main` is protected: merging needs **Check version**, **Unit tests**, **Format, lint and
+  test** and both **build** jobs to pass, and force-pushes are refused.
 
 ## Things to know
 

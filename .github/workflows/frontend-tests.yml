@@ -2,26 +2,15 @@ name: Frontend tests
 
 # Unit tests for the Angular frontend in src. Run them locally with `npm test`
 # (watches for changes) or `npm run test:ci` (runs once, headless).
+#
+# "Unit tests" is a required check on main: keep the job's name, and don't filter
+# pull_request by paths or branches. A required check that doesn't run blocks the
+# pull request.
 
 on:
   push:
-    branches: ["**"]
-    paths:
-      - "src/**"
-      - "angular.json"
-      - "package.json"
-      - "package-lock.json"
-      - "tsconfig*.json"
-      - ".github/workflows/frontend-tests.yml"
-  pull_request:
     branches: ["main"]
-    paths:
-      - "src/**"
-      - "angular.json"
-      - "package.json"
-      - "package-lock.json"
-      - "tsconfig*.json"
-      - ".github/workflows/frontend-tests.yml"
+  pull_request:
   workflow_dispatch:
 
 permissions:
