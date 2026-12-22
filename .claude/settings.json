@@ -17,8 +17,14 @@
       "Read(**/tokens*.json)",
       "Read(**/private/**)",
       "Read(**/secrets/**)",
-      "Bash(git push --force*)",
+      "Bash(git push *--force*)",
       "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(git push * +*)",
       "Bash(rm -rf*)"
     ]
   },

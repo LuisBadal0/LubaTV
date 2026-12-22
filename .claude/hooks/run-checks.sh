@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Stop hook for Claude Code (.claude/settings.json) and Codex (.codex/hooks.json):
-# when the agent finishes a turn that left changes in the working tree, run the
-# project's fast checks. If they fail, the agent is sent back to fix them.
+# when the agent finishes a turn with uncommitted changes or commits that aren't on
+# a remote yet, run the project's fast checks. If they fail, the agent is sent back
+# to fix them. CI checks what is pushed, once it has a pull request.
 # On the MAX_ROUNDS-th failed round it is sent back once more, told to stop and
 # report the failure, so the owner reads it in the agent's last message; the next
 # stop is let through.
@@ -11,7 +12,7 @@
 # belong in the verify skill.
 set -u
 
-CHECK_COMMAND="mkdir -p dist/lubatv/browser && npx tsc -p tsconfig.app.json --noEmit && cd src-tauri && cargo fmt --check && cargo clippy --all-targets -q -- -D warnings && cargo test -q"
+CHECK_COMMAND="mkdir -p dist/lubatv/browser && npx tsc -p tsconfig.app.json --noEmit && npm run test:ci && cd src-tauri && cargo fmt --check && cargo clippy --all-targets -q -- -D warnings && cargo test -q"
 MAX_ROUNDS=3
 
 [ -z "$CHECK_COMMAND" ] && exit 0
@@ -19,8 +20,13 @@ MAX_ROUNDS=3
 # The repository root, wherever the session started.
 cd "$(dirname "$0")/../.." || exit 0
 
-# Nothing changed in this turn: nothing to check.
-[ -z "$(git status --porcelain 2>/dev/null)" ] && exit 0
+# Nothing to check: no uncommitted changes, and every commit is on a remote or on a
+# branch the remote has deleted, as it does after a merge.
+if [ -z "$(git status --porcelain 2>/dev/null)" ]; then
+  [ -z "$(git log -1 --format=%h HEAD --not --remotes 2>/dev/null)" ] && exit 0
+  branch=$(git symbolic-ref -q HEAD) &&
+    [ "$(git for-each-ref --format='%(upstream:track)' "$branch")" = "[gone]" ] && exit 0
+fi
 
 input=$(cat)
 session=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')

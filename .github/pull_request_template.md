@@ -12,7 +12,7 @@
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` in `src-tauri`
 - [ ] Bullet under **Unreleased** in `CHANGELOG.md` (if users will notice the change)
 - Tried in the app (the `verify` skill, or by hand):
-- Reviewed with `/code-review` (and `/security-review` for credentials, network, SQL, updater or CI):
+- Reviewed with `/code-review high` (and `/security-review` for credentials, network, SQL, updater or CI):
 - Not tested:
 - Risk: <!-- low, medium or high, and what could break. High: updater, signing key, CI workflows, player files, SQL, credentials. -->
 - To undo: <!-- usually "revert this PR"; say if data or settings need more (a migration, a changed file format). -->

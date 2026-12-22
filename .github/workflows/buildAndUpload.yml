@@ -53,6 +53,11 @@ jobs:
           bash .github/scripts/test-release-notes.sh
           bash .github/scripts/release-notes.sh "$VERSION" > /dev/null
 
+      - name: Agent hooks work
+        run: |
+          bash .claude/hooks/test-hooks.sh
+          node --test .claude/hooks/format-rust.test.mjs
+
   build:
     needs: version
     runs-on: ${{ matrix.os }}
