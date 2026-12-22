@@ -83,10 +83,13 @@ bullets. Don't create tags or releases by hand. `CONTRIBUTING.md` has the full s
   **Version** is "No version change" except in a release PR.
 - When one PR builds on another, base its branch on the other and say "Stacked on #N" at
   the top of the body.
-- Before opening a PR, review the diff with fresh context: `/code-review high`, plus
-  `/security-review` when the change touches credentials, network code, SQL, the updater or
-  CI. `REVIEW.md` says what counts as a problem here. Fix what it finds, or say in **Checks**
-  why a finding stays.
+- Reviews follow `REVIEW.md`. Before opening a pull request that changes logic in code, CI,
+  hooks or scripts, run `/code-review high` once, on the finished diff, plus
+  `/security-review` when it touches credentials, network code, SQL, the updater or CI. Fix
+  each finding, or say in **Checks** why it stays, then rerun the tests. Review again only
+  when a fix changed the approach.
+- Don't review documentation, text, version bumps or files copied unchanged from the project
+  template. Say in **Checks** that the review was skipped, and why.
 - Fill in **Risk** and **To undo** in **Checks**. Changes to the updater, the signing key, CI
   workflows, player files, SQL or credential handling are high risk: say what you checked.
 
