@@ -20,17 +20,24 @@ MAX_ROUNDS=3
 # The repository root, wherever the session started.
 cd "$(dirname "$0")/../.." || exit 0
 
-# Nothing to check: no uncommitted changes, and every commit is on a remote or on a
-# branch the remote has deleted, as it does after a merge.
-if [ -z "$(git status --porcelain 2>/dev/null)" ]; then
-  [ -z "$(git log -1 --format=%h HEAD --not --remotes 2>/dev/null)" ] && exit 0
-  branch=$(git symbolic-ref -q HEAD) &&
-    [ "$(git for-each-ref --format='%(upstream:track)' "$branch")" = "[gone]" ] && exit 0
-fi
-
 input=$(cat)
 session=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 counter="${TMPDIR:-/tmp}/claude-checks-${session:-unknown}"
+
+# Every commit is on a remote, or main already has its changes: a squash merge puts
+# them there as a different commit, so merging HEAD again would change nothing.
+all_pushed() {
+  [ -z "$(git log -1 --format=%h HEAD --not --remotes 2>/dev/null)" ] && return 0
+  local merged
+  merged=$(git merge-tree --write-tree origin/main HEAD 2>/dev/null) &&
+    [ "$merged" = "$(git rev-parse 'origin/main^{tree}')" ]
+}
+
+# Nothing to check.
+if [ -z "$(git status --porcelain 2>/dev/null)" ] && all_pushed; then
+  rm -f "$counter"
+  exit 0
+fi
 
 if output=$(bash -c "$CHECK_COMMAND" 2>&1); then
   rm -f "$counter"

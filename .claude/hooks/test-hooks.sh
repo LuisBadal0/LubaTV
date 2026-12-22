@@ -85,14 +85,26 @@ fi
 git -C "$repo" update-ref refs/remotes/origin/fix/broken HEAD
 if run_checks && [ ! -s "$tmp/out" ]; then ok "leaves pushed commits to CI"; else fail "leaves pushed commits to CI"; fi
 
-# A squash-merged branch: the remote deleted it, and its commits aren't on main.
-git -C "$repo" switch -q -c fix/broken
-git -C "$repo" config remote.origin.url "$tmp/none"
-git -C "$repo" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
-git -C "$repo" branch -q --set-upstream-to=origin/fix/broken
+# The skipped stop above ended that failure, so the next one starts at round 1.
+echo change > "$repo/change.txt"
+if run_checks && grep -q 'round 1 of 3' "$tmp/out"; then ok "starts counting again after a stop with nothing to check"; else fail "starts counting again after a stop with nothing to check"; fi
+rm "$repo/change.txt"
+
+# A squash merge: main gets the changes as another commit, next to someone else's,
+# and the remote deletes the branch.
+branch=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" switch -q --detach refs/remotes/origin/main
+git -C "$repo" merge -q --squash "$branch" > /dev/null
+echo other > "$repo/other.txt"
+git -C "$repo" add -A
+git -C "$repo" commit -q -m "squash merge"
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
 git -C "$repo" update-ref -d refs/remotes/origin/fix/broken
-if run_checks && [ ! -s "$tmp/out" ]; then ok "leaves alone a merged branch that the remote deleted"; else fail "leaves alone a merged branch that the remote deleted"; fi
-git -C "$repo" switch -q --detach
-if run_checks && [ -s "$tmp/out" ]; then ok "checks unpushed commits without a branch"; else fail "checks unpushed commits without a branch"; fi
+git -C "$repo" switch -q --detach "$branch"
+if run_checks && [ ! -s "$tmp/out" ]; then ok "leaves alone a branch that was squash-merged"; else fail "leaves alone a branch that was squash-merged"; fi
+echo more > "$repo/more.txt"
+git -C "$repo" add -A
+git -C "$repo" commit -q -m "more work"
+if run_checks && [ -s "$tmp/out" ]; then ok "checks new commits on a squash-merged branch"; else fail "checks new commits on a squash-merged branch"; fi
 
 [ "$failures" -eq 0 ] || { echo "$failures failed"; exit 1; }
