@@ -11,6 +11,12 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Channels, movies and catch-up now play for Xtream providers whose address has a folder in it, such as `http://host/panel/player_api.php`. LubaTV also offers to complete such an address when you add the source. Refresh the source for the new addresses.
+- Live TV now plays for Xtream providers that only offer it as HLS (`m3u8`). Refresh the source to switch its channels over.
+- The TV guide no longer leaves out programmes when the provider gives their end only as a date and time.
+
 ## [1.8.4] - 2026-12-11
 
 ### Fixed

@@ -20,6 +20,18 @@ export const megabytes = (bytes: number): string => {
   return (bytes / 1048576).toFixed(bytes < 10 * 1048576 ? 1 : 0);
 };
 
+/**
+ * Where an Xtream address most likely has its API, for an address that doesn't point to it:
+ * "http://host/panel" gives "http://host/panel/player_api.php". Undefined when it does.
+ */
+export const xtreamApiUrl = (address: string): string | undefined => {
+  const url = new URL(address);
+  const path = url.pathname.replace(/\/+$/, "");
+  if (path.toLowerCase().endsWith(".php")) return undefined;
+  url.pathname = `${path}/player_api.php`;
+  return url.toString();
+};
+
 export const getDateFormatted = (): string => {
   return new Date().toISOString().replace(/T|:/g, "-").split(".")[0];
 };

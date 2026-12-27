@@ -1,4 +1,23 @@
-import { getDateFormatted, getExtension, isInputFocused, sanitizeFileName } from "./utils";
+import {
+  getDateFormatted,
+  getExtension,
+  isInputFocused,
+  sanitizeFileName,
+  xtreamApiUrl,
+} from "./utils";
+
+describe("xtreamApiUrl", () => {
+  it("adds the API to an address without it, in its folder", () => {
+    expect(xtreamApiUrl("http://host:8080")).toBe("http://host:8080/player_api.php");
+    expect(xtreamApiUrl("http://host/panel")).toBe("http://host/panel/player_api.php");
+    expect(xtreamApiUrl("http://host/my/panel/")).toBe("http://host/my/panel/player_api.php");
+  });
+
+  it("leaves an address that points to a script alone", () => {
+    expect(xtreamApiUrl("http://host/panel/player_api.php")).toBeUndefined();
+    expect(xtreamApiUrl("http://host/player_api.php/")).toBeUndefined();
+  });
+});
 
 describe("sanitizeFileName", () => {
   it("replaces characters Windows doesn't allow in file names", () => {

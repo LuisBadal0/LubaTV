@@ -24,6 +24,7 @@ use rusqlite::Transaction;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::time::Duration;
 use tokio::join;
 use url::Url;
 
@@ -36,6 +37,9 @@ const GET_LIVE_STREAM_CATEGORIES: &str = "get_live_categories";
 const GET_VOD_CATEGORIES: &str = "get_vod_categories";
 const GET_EPG: &str = "get_simple_data_table";
 const LIVE_STREAM_EXTENSION: &str = "ts";
+const HLS_STREAM_EXTENSION: &str = "m3u8";
+/// How long the provider gets to say which formats it offers, before the usual one is used.
+const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
 const NO_SEASON_NUMBER: i64 = -9999;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -124,9 +128,61 @@ struct XtreamEPGItem {
     stop: Option<String>,
 }
 
+/// Where the provider's streams are: the folder that holds `player_api.php`, which some
+/// providers don't keep at the top of their address.
+fn streams_base(url: &Url) -> String {
+    let path = url.path();
+    let mut folders: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let is_script = |part: &&str| part.to_ascii_lowercase().ends_with(".php");
+    if !path.ends_with('/') || folders.last().is_some_and(is_script) {
+        folders.pop();
+    }
+    let mut base = url.origin().ascii_serialization();
+    for folder in folders {
+        base.push('/');
+        base.push_str(folder);
+    }
+    base
+}
+
+/// The extension that gives live channels in a format this account may use: HLS only where
+/// the provider offers no plain stream. None when it names neither.
+fn live_extension(formats: &serde_json::Value) -> Option<&'static str> {
+    let formats: Vec<&serde_json::Value> = match formats {
+        serde_json::Value::Array(formats) => formats.iter().collect(),
+        serde_json::Value::Object(formats) => formats.values().collect(),
+        _ => return None,
+    };
+    // In order of preference.
+    [LIVE_STREAM_EXTENSION, HLS_STREAM_EXTENSION]
+        .into_iter()
+        .find(|extension| formats.iter().any(|format| *format == extension))
+}
+
+/// The extension for the live channels about to be saved. When the provider doesn't say, a
+/// refresh keeps the format the channels had. Call it before they are wiped.
+fn choose_live_extension(
+    tx: &Transaction,
+    status: Result<XtreamStatus>,
+    refreshed: Option<i64>,
+) -> Result<&'static str> {
+    let offered = status
+        .map(|status| live_extension(&status.user_info.allowed_output_formats))
+        .unwrap_or_else(|e| {
+            let e = e.context("Could not read which formats the provider offers");
+            log::log(format!("{e:?}"));
+            None
+        });
+    Ok(match (offered, refreshed) {
+        (Some(extension), _) => extension,
+        (None, Some(source_id)) if has_live_hls(tx, source_id)? => HLS_STREAM_EXTENSION,
+        _ => LIVE_STREAM_EXTENSION,
+    })
+}
+
 fn build_xtream_url(source: &mut Source) -> Result<Url> {
     let mut url = Url::parse(&source.url.clone().context("Missing URL")?)?;
-    source.url_origin = Some(url.origin().ascii_serialization());
+    source.url_origin = Some(streams_base(&url));
     url.query_pairs_mut()
         .append_pair(
             "username",
@@ -142,7 +198,8 @@ fn build_xtream_url(source: &mut Source) -> Result<Url> {
 pub async fn get_xtream(mut source: Source, wipe: bool) -> Result<()> {
     let url = build_xtream_url(&mut source)?;
     let user_agent = get_user_agent_from_source(&source)?;
-    let (live, live_cats, vods, vods_cats, series, series_cats) = join!(
+    let (status, live, live_cats, vods, vods_cats, series, series_cats) = join!(
+        tokio::time::timeout(STATUS_TIMEOUT, fetch_status(url.clone(), &user_agent)),
         get_xtream_http_data::<Vec<XtreamStream>>(url.clone(), GET_LIVE_STREAMS, &user_agent),
         get_xtream_http_data::<Vec<XtreamCategory>>(
             url.clone(),
@@ -160,6 +217,8 @@ pub async fn get_xtream(mut source: Source, wipe: bool) -> Result<()> {
     );
     let mut sql = sql::get_conn()?;
     let tx = sql.transaction()?;
+    let status = status.map_err(anyhow::Error::from).flatten();
+    let live_extension = choose_live_extension(&tx, status, source.id.filter(|_| wipe))?;
     let mut channel_preserve: Vec<ChannelPreserve> = Vec::new();
     if wipe {
         channel_preserve =
@@ -169,8 +228,16 @@ pub async fn get_xtream(mut source: Source, wipe: bool) -> Result<()> {
         source.id = Some(sql::create_or_find_source_by_name(&tx, &source)?);
     }
     let mut failures = Vec::new();
-    live.and_then(|live| process_xtream(&tx, live, live_cats?, &source, media_type::LIVESTREAM))
-        .unwrap_or_else(|e| failures.push(e.context("Failed to load live TV")));
+    live.map(|mut live: Vec<XtreamStream>| {
+        for stream in &mut live {
+            stream
+                .container_extension
+                .get_or_insert_with(|| live_extension.to_string());
+        }
+        live
+    })
+    .and_then(|live| process_xtream(&tx, live, live_cats?, &source, media_type::LIVESTREAM))
+    .unwrap_or_else(|e| failures.push(e.context("Failed to load live TV")));
     vods.and_then(|vods: Vec<XtreamStream>| {
         process_xtream(&tx, vods, vods_cats?, &source, media_type::MOVIE)
     })
@@ -200,6 +267,14 @@ pub async fn get_xtream(mut source: Source, wipe: bool) -> Result<()> {
     sql::analyze(&tx)?;
     tx.commit()?;
     Ok(())
+}
+
+fn has_live_hls(tx: &Transaction, source_id: i64) -> Result<bool> {
+    Ok(tx.query_row(
+        "SELECT EXISTS (SELECT 1 FROM channels WHERE source_id = ? AND media_type = ? AND url LIKE ?)",
+        (source_id, media_type::LIVESTREAM, format!("%.{HLS_STREAM_EXTENSION}")),
+        |row| row.get(0),
+    )?)
 }
 
 async fn get_xtream_http_data<T>(mut url: Url, action: &str, user_agent: &String) -> Result<T>
@@ -608,18 +683,22 @@ fn is_valid_epg(epg: &EPG, now: &DateTime<Local>) -> Result<bool> {
 fn xtream_epg_to_epg(epg: XtreamEPGItem, url: &Url, stream_id: &str) -> Result<EPG> {
     let start_timestamp =
         get_serde_json_i64(&epg.start_timestamp).context("no valid start timestamp")?;
-    let stop_timestamp =
-        get_serde_json_i64(&epg.stop_timestamp).context("no valid end timestamp")?;
+    // Some providers give the end only in their own clock, as they do the start. On the night
+    // that clock changes, this can be an hour off.
+    let length = [&epg.end, &epg.stop].into_iter().find_map(|end| {
+        minutes_between(epg.start.as_deref()?, end.as_deref()?)
+            .ok()
+            .filter(|minutes| *minutes > 0)
+    });
+    let stop_timestamp = get_serde_json_i64(&epg.stop_timestamp)
+        .filter(|stop| *stop > start_timestamp)
+        .or_else(|| Some(start_timestamp + length? * 60))
+        .context("no valid end timestamp")?;
     // Catch-up needs the start in the provider's own clock, which only `start` gives. When it
     // can't be read the programme is still listed, without catch-up.
     let timeshift_url = match (is_set(&epg.has_archive), epg.start.as_deref()) {
         (true, Some(start)) => {
-            let minutes = epg
-                .end
-                .as_deref()
-                .or(epg.stop.as_deref())
-                .and_then(|end| minutes_between(start, end).ok())
-                .unwrap_or((stop_timestamp - start_timestamp) / 60);
+            let minutes = length.unwrap_or((stop_timestamp - start_timestamp) / 60);
             get_timeshift_url(url.clone(), start, minutes, stream_id).ok()
         }
         _ => None,
@@ -695,9 +774,13 @@ fn get_timeshift_url(mut url: Url, start: &str, minutes: i64, stream_id: &str) -
 async fn get_status(source: &mut Source) -> Result<(i64, XtreamStatus)> {
     let url = build_xtream_url(source)?;
     let user_agent = get_user_agent_from_source(source)?;
+    let status = fetch_status(url, &user_agent).await?;
+    Ok((source.id.context("no id")?, status))
+}
+
+async fn fetch_status(url: Url, user_agent: &str) -> Result<XtreamStatus> {
     let client = Client::builder().user_agent(user_agent).build()?;
-    let data = client.get(url).send().await?.json::<XtreamStatus>().await?;
-    Ok((source.id.context("no id")?, data))
+    Ok(client.get(url).send().await?.json().await?)
 }
 
 pub async fn get_all_expiries() -> Result<HashMap<i64, i64>> {
@@ -903,6 +986,115 @@ mod tests {
         )
         .unwrap();
         assert!(!epg.has_archive);
+    }
+
+    #[test]
+    fn an_end_in_the_providers_clock_is_enough() {
+        let epg = xtream_epg_to_epg(
+            item(
+                r#"{"start":"2026-11-27 23:30:00","end":"2026-11-28 00:15:00","start_timestamp":1795809600,"has_archive":1}"#,
+            ),
+            &base_url(),
+            "42",
+        )
+        .unwrap();
+        let end = get_local_time(1795809600 + 45 * 60).unwrap();
+        assert_eq!(epg.end_time, end.format("%B %d, %H:%M").to_string());
+        assert!(epg.timeshift_url.unwrap().contains("duration=45"));
+
+        // An end that says nothing doesn't hide one that does.
+        let epg = xtream_epg_to_epg(
+            item(
+                r#"{"start":"2026-11-27 20:00:00","end":"","stop":"2026-11-27 20:45:00","start_timestamp":1795809600,"stop_timestamp":0}"#,
+            ),
+            &base_url(),
+            "42",
+        )
+        .unwrap();
+        assert_eq!(epg.end_time, end.format("%B %d, %H:%M").to_string());
+
+        let backwards = r#"{"start":"2026-11-27 20:00:00","end":"2026-11-27 19:00:00","start_timestamp":1795809600}"#;
+        assert!(xtream_epg_to_epg(item(backwards), &base_url(), "42").is_err());
+    }
+
+    fn source(url: &str) -> Source {
+        serde_json::from_value(serde_json::json!({
+            "name": "Test", "source_type": source_type::XTREAM, "enabled": true,
+            "url": url, "username": "u", "password": "p",
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn streams_are_in_the_folder_of_the_api() {
+        let stream = |url: &str| {
+            let mut source = source(url);
+            build_xtream_url(&mut source).unwrap();
+            let stream = get_url("7".to_string(), &source, media_type::LIVESTREAM, None).unwrap();
+            let timeshift = get_timeshift_url_base(&source).unwrap();
+            (stream, timeshift.path().to_string())
+        };
+        let expected = |stream: &str, timeshift: &str| (stream.to_string(), timeshift.to_string());
+        let top = expected(
+            "http://host.example:8080/live/u/p/7.ts",
+            "/streaming/timeshift.php",
+        );
+        assert_eq!(stream("http://host.example:8080/player_api.php"), top);
+        assert_eq!(stream("http://host.example:8080"), top);
+        assert_eq!(stream("http://host.example:8080/player_api.php?a=b/c"), top);
+        assert_eq!(stream("http://host.example:8080/player_api.php/"), top);
+        assert_eq!(stream("http://host.example:8080//player_api.php"), top);
+        assert_eq!(
+            stream("http://host.example/my/panel/player_api.php"),
+            expected(
+                "http://host.example/my/panel/live/u/p/7.ts",
+                "/my/panel/streaming/timeshift.php"
+            )
+        );
+    }
+
+    #[test]
+    fn uses_hls_only_where_there_is_no_plain_stream() {
+        use serde_json::json;
+        assert_eq!(live_extension(&json!(["m3u8", "ts", "rtmp"])), Some("ts"));
+        assert_eq!(live_extension(&json!(["rtmp", "m3u8"])), Some("m3u8"));
+        assert_eq!(live_extension(&json!({"1": "m3u8"})), Some("m3u8"));
+        assert_eq!(live_extension(&json!(["rtmp", ""])), None);
+        assert_eq!(live_extension(&json!([])), None);
+        assert_eq!(live_extension(&json!(null)), None);
+    }
+
+    #[test]
+    fn a_refresh_keeps_hls_when_the_provider_does_not_say() {
+        let status = |json: &str| Ok(serde_json::from_str::<XtreamStatus>(json).unwrap());
+        let silent = r#"{"user_info":{"auth":1}}"#;
+        let mut conn = sql::test_conn();
+        let tx = conn.transaction().unwrap();
+        let mut source = source("http://host.example/player_api.php");
+        build_xtream_url(&mut source).unwrap();
+        source.id = Some(sql::create_or_find_source_by_name(&tx, &source).unwrap());
+        assert_eq!(
+            choose_live_extension(&tx, status(silent), source.id).unwrap(),
+            "ts"
+        );
+
+        let stream =
+            serde_json::from_str(r#"{"name":"News","stream_id":7,"container_extension":"m3u8"}"#)
+                .unwrap();
+        process_xtream(&tx, vec![stream], vec![], &source, media_type::LIVESTREAM).unwrap();
+        assert_eq!(
+            choose_live_extension(&tx, status(silent), source.id).unwrap(),
+            "m3u8"
+        );
+        assert_eq!(
+            choose_live_extension(&tx, Err(anyhow!("offline")), source.id).unwrap(),
+            "m3u8"
+        );
+        let plain = r#"{"user_info":{"allowed_output_formats":["ts"]}}"#;
+        assert_eq!(
+            choose_live_extension(&tx, status(plain), source.id).unwrap(),
+            "ts"
+        );
     }
 
     #[test]
