@@ -1,0 +1,19 @@
+<div class="modal-header">
+  <h4 class="modal-title lbl">Refresh stopped to protect your library</h4>
+</div>
+<div class="modal-body">
+  <p class="selectable">{{ reason }}</p>
+  <p class="mt-3">
+    Nothing was changed. The provider may be having trouble, so trying again later often helps.
+  </p>
+  <p class="mt-3">
+    If the provider really removed these, you can refresh anyway. Whatever is missing goes, along with
+    its favorites and history.
+  </p>
+</div>
+<div class="modal-footer">
+  <button type="button" ngbAutofocus class="btn btn-primary" (click)="activeModal.close('keep')">
+    Keep my library
+  </button>
+  <button type="button" class="btn btn-danger" (click)="activeModal.close('refresh')">Refresh anyway</button>
+</div>

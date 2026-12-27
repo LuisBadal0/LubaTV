@@ -11,6 +11,11 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- A refresh no longer wipes your library when the provider is having trouble. If a source comes back with less than a quarter of what you had, or an Xtream account without its live TV, movies or series, LubaTV now keeps what you have, says why, and lets you choose to refresh anyway. Before, everything missing was deleted, with its favorites and history.
+- A playlist link that answers with a web page, a playlist file without channels, or an account with nothing in it, now shows an error. Before, it emptied the source, or was added as an empty one.
+
 ## [1.8.4] - 2026-12-11
 
 ### Fixed

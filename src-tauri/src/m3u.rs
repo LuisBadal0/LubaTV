@@ -11,6 +11,7 @@ use regex::{Captures, Regex};
 use rusqlite::Transaction;
 use types::{Channel, Source};
 
+use crate::refresh::{self, Import};
 use crate::types::ChannelPreserve;
 use crate::{
     log, media_type, source_type,
@@ -48,23 +49,37 @@ struct M3UProcessing {
     line_count: usize,
 }
 
-pub fn read_m3u8(mut source: Source, wipe: bool) -> Result<()> {
+pub fn read_m3u8(source: Source, import: Import) -> Result<()> {
     let path = match source.source_type {
         source_type::M3U_LINK => get_tmp_path()?,
         _ => source.url.clone().context("no file path found")?,
     };
     let file = File::open(path).context("Failed to open m3u8 file")?;
     let reader = BufReader::new(file);
-    let lines = reader.lines().enumerate();
     let mut sql = sql::get_conn()?;
-    let mut channel_preserve: Vec<ChannelPreserve> = Vec::new();
     let tx = sql.transaction()?;
-    if wipe {
-        channel_preserve =
-            sql::get_preserve(&tx, source.id.context("no source id")?).unwrap_or_default();
-        sql::wipe(&tx, source.id.context("no source id")?)?;
+    save_playlist(&tx, source, reader, import)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Saves a playlist's channels. On an error the caller must not commit: the source's old
+/// channels may be gone already.
+fn save_playlist(
+    tx: &Transaction,
+    mut source: Source,
+    reader: impl BufRead,
+    import: Import,
+) -> Result<()> {
+    let mut channel_preserve: Vec<ChannelPreserve> = Vec::new();
+    let mut before = refresh::Counts::new();
+    if import.replaces() {
+        let id = source.id.context("no source id")?;
+        before = sql::count_by_media_type(tx, id)?;
+        channel_preserve = sql::get_preserve(tx, id)?;
+        sql::wipe(tx, id)?;
     } else {
-        source.id = Some(sql::create_or_find_source_by_name(&tx, &source)?);
+        source.id = Some(sql::create_or_find_source_by_name(tx, &source)?);
     }
     let mut processing = M3UProcessing {
         channel_headers: None,
@@ -76,7 +91,7 @@ pub fn read_m3u8(mut source: Source, wipe: bool) -> Result<()> {
         use_tvg_id: source.use_tvg_id,
         line_count: 0,
     };
-    for (c1, l1) in lines {
+    for (c1, l1) in reader.lines().enumerate() {
         processing.line_count = c1;
         let l1 = match l1.with_context(|| format!("Failed to process line {c1}")) {
             Ok(r) => r,
@@ -87,7 +102,7 @@ pub fn read_m3u8(mut source: Source, wipe: bool) -> Result<()> {
         };
         let l1_upper = l1.to_uppercase();
         if l1_upper.starts_with("#EXTINF") {
-            try_commit_channel(&mut processing, &tx);
+            try_commit_channel(&mut processing, tx);
             processing.channel_line = Some(l1);
             processing.channel_headers_set = false;
         } else if l1_upper.starts_with("#EXTVLCOPT") {
@@ -106,12 +121,15 @@ pub fn read_m3u8(mut source: Source, wipe: bool) -> Result<()> {
             processing.last_non_empty_line = Some(l1);
         }
     }
-    try_commit_channel(&mut processing, &tx);
-    if wipe {
-        sql::restore_preserve(&tx, source.id.context("no source id")?, channel_preserve)?;
+    try_commit_channel(&mut processing, tx);
+    // Only the total: an address can change between live and movie, so a playlist without one
+    // of the two isn't a sign of trouble.
+    let after = sql::count_by_media_type(tx, processing.source_id)?;
+    refresh::check(&before, &after, false, &[], &import)?;
+    if import.replaces() {
+        sql::restore_preserve(tx, processing.source_id, channel_preserve)?;
     }
-    sql::analyze(&tx)?;
-    tx.commit()?;
+    sql::analyze(tx)?;
     Ok(())
 }
 
@@ -178,7 +196,7 @@ fn commit_channel(
     Ok(())
 }
 
-pub async fn get_m3u8_from_link(source: Source, wipe: bool) -> Result<()> {
+pub async fn get_m3u8_from_link(source: Source, import: Import) -> Result<()> {
     let user_agent = get_user_agent_from_source(&source)?;
     let client = reqwest::Client::builder().user_agent(user_agent).build()?;
     let url = source.url.clone().context("Invalid source")?;
@@ -197,7 +215,7 @@ pub async fn get_m3u8_from_link(source: Source, wipe: bool) -> Result<()> {
     while let Some(chunk) = response.chunk().await? {
         file.write_all(&chunk)?;
     }
-    read_m3u8(source, wipe)
+    read_m3u8(source, import)
 }
 
 fn get_tmp_path() -> Result<String> {
@@ -306,7 +324,75 @@ fn get_media_type(url: String) -> u8 {
 #[cfg(test)]
 mod test_m3u {
 
+    use super::save_playlist;
     use crate::m3u::{get_channel_from_lines, is_address_line};
+    use crate::refresh::{HeldBack, Import, Loss};
+    use crate::{source_type, sql};
+
+    fn playlist(channels: std::ops::Range<usize>) -> String {
+        channels
+            .map(|n| format!("#EXTINF:-1,Channel {n}\nhttp://host.example/{n}.ts\n"))
+            .collect()
+    }
+
+    /// Saves a playlist as the app does: only committed when it succeeds.
+    fn save(conn: &mut rusqlite::Connection, playlist: &str, import: Import) -> anyhow::Result<()> {
+        let mut source = sql::get_custom_source("Test".to_string());
+        source.source_type = source_type::M3U_LINK;
+        source.id = import.replaces().then_some(1);
+        let tx = conn.transaction()?;
+        save_playlist(&tx, source, playlist.as_bytes(), import)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn count(conn: &rusqlite::Connection, filter: &str) -> usize {
+        conn.query_row(
+            &format!("SELECT COUNT(*) FROM channels WHERE {filter}"),
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_bad_refresh_keeps_the_library() {
+        let mut conn = sql::test_conn();
+        save(&mut conn, &playlist(0..20), Import::Add).unwrap();
+        conn.execute(
+            "UPDATE channels SET favorite = 1 WHERE name = 'Channel 7'",
+            [],
+        )
+        .unwrap();
+
+        // The provider answers with a web page, then with a stub of the playlist.
+        let page = "<!DOCTYPE html><title>Suspended</title>";
+        assert!(save(&mut conn, page, Import::Refresh).is_err());
+        assert!(save(&mut conn, page, Import::RefreshAnyway(Loss::default())).is_err());
+        let error = save(&mut conn, &playlist(0..2), Import::Refresh).unwrap_err();
+        let loss = error.downcast_ref::<HeldBack>().unwrap().loss.clone();
+        assert_eq!(count(&conn, "1"), 20);
+        assert_eq!(count(&conn, "favorite = 1"), 1);
+
+        // A normal refresh goes through and keeps the favorite.
+        save(&mut conn, &playlist(5..25), Import::Refresh).unwrap();
+        assert_eq!(count(&conn, "1"), 20);
+        assert_eq!(count(&conn, "name = 'Channel 7' AND favorite = 1"), 1);
+
+        // So does a small one the user asked for.
+        save(&mut conn, &playlist(0..2), Import::RefreshAnyway(loss)).unwrap();
+        assert_eq!(count(&conn, "1"), 2);
+    }
+
+    #[test]
+    fn a_page_without_channels_is_not_added_as_a_source() {
+        let mut conn = sql::test_conn();
+        assert!(save(&mut conn, "<!DOCTYPE html>", Import::Add).is_err());
+        let sources: usize = conn
+            .query_row("SELECT COUNT(*) FROM sources", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(sources, 0);
+    }
 
     #[test]
     fn comments_and_tags_are_not_addresses() {
