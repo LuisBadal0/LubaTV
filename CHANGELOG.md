@@ -13,6 +13,9 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ### Fixed
 
+- Channels, movies and catch-up now play for Xtream providers whose address has a folder in it, such as `http://host/panel/player_api.php`. LubaTV also offers to complete such an address when you add the source. Refresh the source for the new addresses.
+- Live TV now plays for Xtream providers that only offer it as HLS (`m3u8`). Refresh the source to switch its channels over.
+- The TV guide no longer leaves out programmes when the provider gives their end only as a date and time.
 - Re-streaming keeps going when the channel drops: LubaTV opens it again and the people watching stay connected. Before, it stopped at the first drop.
 - Closing LubaTV while it re-streams now ends the re-stream. Before, it could go on in the background and use up a connection at your provider.
 - Re-streaming tells you when its port is used by another program or when the channel can't be opened, instead of failing without a message.

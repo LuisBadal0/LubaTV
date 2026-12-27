@@ -75,7 +75,11 @@ pub struct XtreamStatus {
 
 #[derive(Clone, PartialEq, Debug, Deserialize, Serialize)]
 pub struct XtreamStatusUserInfo {
+    #[serde(default)]
     pub exp_date: serde_json::Value,
+    /// The formats live channels come in, such as `["m3u8", "ts"]`.
+    #[serde(default)]
+    pub allowed_output_formats: serde_json::Value,
 }
 
 #[derive(Clone, PartialEq, Debug, Deserialize, Serialize)]
