@@ -23,7 +23,7 @@
     </div>
     <div class="meta">
       <div class="nm one-line">{{ displayName }}</div>
-      <div class="sub"><span class="sub-text">{{ starting ? "Starting…" : wideSubtitle() }}</span></div>
+      <div class="sub"><span class="sub-text">{{ starting ? "Playing" : wideSubtitle() }}</span></div>
     </div>
   }
 
@@ -53,7 +53,7 @@
         @if (channel?.tv_archive) {
           <app-icon name="archive" class="arch" />
         }
-        <span class="sub-text">{{ starting ? "Starting…" : typeLabel() }}</span>
+        <span class="sub-text">{{ starting ? "Playing" : typeLabel() }}</span>
       </span>
       <span class="play-btn sm"><app-icon name="play" /></span>
     </div>
@@ -111,7 +111,7 @@
         @if (channel?.tv_archive) {
           <app-icon name="archive" class="arch" />
         }
-        <span class="sub-text">{{ starting ? "Starting…" : cardSubtitle() }}</span>
+        <span class="sub-text">{{ starting ? "Playing" : cardSubtitle() }}</span>
       </div>
     </div>
   }
@@ -149,7 +149,7 @@
     <button [hidden]="!isCustom()" mat-menu-item (click)="edit()"><app-icon name="pen" />Edit</button>
     <button [hidden]="!isCustom()" mat-menu-item (click)="share()"><app-icon name="share" />Share</button>
     <button mat-menu-item
-      [hidden]="channel?.media_type == mediaTypeEnum.group || channel?.media_type == mediaTypeEnum.season"
+      [hidden]="!isLivestream() && !isMovie()"
     (click)="copyURL()"><app-icon name="copy" />Copy URL</button>
     <button [hidden]="isCustom() || viewMode == viewModeEnum.History" mat-menu-item (click)="hide()">
       <app-icon [name]="alreadyHidden ? 'eye' : 'eyeOff'" />{{ alreadyHidden ? "Unhide" : "Hide" }}

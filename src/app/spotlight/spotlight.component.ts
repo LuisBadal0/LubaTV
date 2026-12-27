@@ -79,6 +79,7 @@ export class SpotlightComponent implements OnChanges {
   }
 
   action(): string {
+    if (this.memory.playing(this.channel)) return "Stop";
     switch (this.channel?.media_type) {
       case MediaType.serie:
         return "Open series";

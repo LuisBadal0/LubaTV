@@ -24,6 +24,7 @@ use rusqlite::Transaction;
 use serde::Deserialize;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::time::Duration;
 use tokio::join;
 use url::Url;
 
@@ -36,6 +37,8 @@ const GET_LIVE_STREAM_CATEGORIES: &str = "get_live_categories";
 const GET_VOD_CATEGORIES: &str = "get_vod_categories";
 const GET_EPG: &str = "get_simple_data_table";
 const LIVE_STREAM_EXTENSION: &str = "ts";
+/// How long a provider gets to say when its account expires.
+const EXPIRY_TIMEOUT: Duration = Duration::from_secs(10);
 const NO_SEASON_NUMBER: i64 = -9999;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -702,11 +705,14 @@ async fn get_status(source: &mut Source) -> Result<(i64, XtreamStatus)> {
 
 pub async fn get_all_expiries() -> Result<HashMap<i64, i64>> {
     let mut sources = sql::get_sources_by_type(source_type::XTREAM)?;
-    let to_await = sources.iter_mut().map(get_status);
-    let results: Vec<std::result::Result<(i64, XtreamStatus), anyhow::Error>> =
-        join_all(to_await).await;
-    let statuses: HashMap<i64, i64> = results
+    // The answer has all the dates at once, so a provider that doesn't answer is left out.
+    let to_await = sources
+        .iter_mut()
+        .map(|source| tokio::time::timeout(EXPIRY_TIMEOUT, get_status(source)));
+    let statuses: HashMap<i64, i64> = join_all(to_await)
+        .await
         .into_iter()
+        .flatten()
         .flatten()
         .filter_map(|(id, status)| {
             let exp_date = get_serde_json_i64(&status.user_info.exp_date)?;

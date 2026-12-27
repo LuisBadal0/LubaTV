@@ -387,6 +387,8 @@ fn row_to_group_preserve(row: &Row) -> Result<ChannelPreserve, rusqlite::Error> 
     })
 }
 
+/// Backups from before channels could be hidden don't say whether one is: it stays as it is.
+/// Never NULL, which no list shows.
 pub fn restore_preserve(
     tx: &Transaction,
     source_id: i64,
@@ -397,7 +399,7 @@ pub fn restore_preserve(
             tx.execute(
                 r#"
                   UPDATE groups
-                  SET hidden = ?, favorite = ?
+                  SET hidden = COALESCE(?, hidden, 0), favorite = ?
                   WHERE name = ?
                   AND source_id = ?
                 "#,
@@ -407,7 +409,7 @@ pub fn restore_preserve(
             tx.execute(
                 r#"
                   UPDATE channels
-                  SET favorite = ?, last_watched = ?, hidden = ?
+                  SET favorite = ?, last_watched = ?, hidden = COALESCE(?, hidden, 0)
                   WHERE name = ?
                   AND source_id = ?
                 "#,
@@ -522,4 +524,43 @@ pub fn find_all_episodes_after(channel: &Channel) -> Result<Vec<String>> {
         })?
         .filter_map(Result::ok)
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restoring_an_old_backup_keeps_channels_listed() {
+        let mut conn = test_conn();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(
+            "INSERT INTO sources (id, name, source_type, enabled) VALUES (1, 'Test', 0, 1);
+             INSERT INTO groups (id, name, source_id, hidden) VALUES (1, 'News', 1, 0);
+             INSERT INTO channels (name, url, source_id, media_type, hidden)
+             VALUES ('One', 'a', 1, 0, 0), ('Two', 'b', 1, 0, 1), ('Three', 'c', 1, 0, NULL);",
+        )
+        .unwrap();
+        // As backups were before channels could be hidden.
+        let backup = r#"[
+            {"name": "One", "favorite": true, "last_watched": 5},
+            {"name": "Two", "favorite": true, "last_watched": null},
+            {"name": "Three", "favorite": true, "last_watched": null},
+            {"name": "News", "favorite": true, "last_watched": null, "is_group": true}
+        ]"#;
+        restore_preserve(&tx, 1, serde_json::from_str(backup).unwrap()).unwrap();
+        let hidden = |query: &str| -> Vec<Option<bool>> {
+            let mut statement = tx.prepare(query).unwrap();
+            let rows = statement.query_map([], |row| row.get(0)).unwrap();
+            rows.map(Result::unwrap).collect()
+        };
+        assert_eq!(
+            hidden("SELECT hidden FROM channels WHERE favorite = 1 ORDER BY id"),
+            [Some(false), Some(true), Some(false)]
+        );
+        assert_eq!(
+            hidden("SELECT hidden FROM groups WHERE favorite = 1"),
+            [Some(false)]
+        );
+    }
 }

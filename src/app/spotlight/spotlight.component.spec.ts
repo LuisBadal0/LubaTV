@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { SpotlightComponent } from "./spotlight.component";
 import { Channel } from "../models/channel";
+import { MemoryService } from "../memory.service";
 import { MediaType } from "../models/mediaType";
 import { mockTauri, TEST_IMPORTS, TEST_PROVIDERS, TEST_SCHEMAS } from "../../testing/test-setup";
 
@@ -88,6 +89,16 @@ describe("SpotlightComponent", () => {
     expect(page.querySelector(".primary")?.textContent).toContain("Play");
     expect(page.querySelector(".kicker")?.textContent).toContain("Movie · watched 10 minutes ago");
     expect(page.textContent).not.toContain("TV guide");
+  });
+
+  it("offers to stop the item while it plays", async () => {
+    const channel: Channel = { id: 2, name: "Made-up Movie", media_type: MediaType.movie, source_id: 1 };
+    const fixture = await render(channel);
+    const memory = TestBed.inject(MemoryService);
+    memory.setPlaying({ ...channel }, true);
+    expect(fixture.componentInstance.action()).toBe("Stop");
+    memory.setPlaying(channel, false);
+    expect(fixture.componentInstance.action()).toBe("Play");
   });
 
   it("asks home to start the item", async () => {
