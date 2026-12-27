@@ -18,6 +18,10 @@ static USER_INFO: LazyLock<Regex> =
 static XTREAM_PATH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)/(live|movie|series|timeshift)/[^/\s"'?]+/[^/\s"'?]+/"#).unwrap()
 });
+/// The same links, found from their end: the provider's folder may be called `live` too.
+static XTREAM_STREAM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)/(live|movie|series)/[^/\s"'?]+/[^/\s"'?]+/([^/\s"'?]+)($|[\s"'?])"#).unwrap()
+});
 /// Xtream links without a type, as many M3U playlists list them: `host/<user>/<password>/<id>`.
 static XTREAM_SHORT_PATH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(://[^/\s"']+)/[^/\s"'?]+/[^/\s"'?]+/(\d+(?:\.\w+)?)\b"#).unwrap()
@@ -29,6 +33,7 @@ static XTREAM_SHORT_PATH: LazyLock<Regex> = LazyLock::new(|| {
 pub fn redact(text: &str) -> String {
     let text = SECRET_PARAM.replace_all(text, format!("${{1}}={HIDDEN}"));
     let text = USER_INFO.replace_all(&text, format!("://{HIDDEN}:{HIDDEN}@"));
+    let text = XTREAM_STREAM.replace_all(&text, format!("/${{1}}/{HIDDEN}/{HIDDEN}/${{2}}${{3}}"));
     let text = XTREAM_PATH.replace_all(&text, format!("/${{1}}/{HIDDEN}/{HIDDEN}/"));
     XTREAM_SHORT_PATH
         .replace_all(&text, format!("${{1}}/{HIDDEN}/{HIDDEN}/${{2}}"))
@@ -117,6 +122,11 @@ mod test_log {
             "Failed to play http://iptv.example:8080/live/***/***/1234.ts"
         );
         assert_hidden("http://iptv.example/movie/jdoe42/s3cr3tPass/55.mkv");
+        assert_hidden("http://iptv.example/live/live/jdoe42/s3cr3tPass/1234.ts");
+        assert_hidden("Error (http://iptv.example/series/tv/movie/jdoe42/s3cr3tPass/5.mkv?a=1)");
+        assert_hidden(
+            "http://iptv.example/live/live/jdoe42/s3cr3tPass/1.ts http://iptv.example/live/live/jdoe42/s3cr3tPass/2.ts",
+        );
         assert_hidden("http://iptv.example/series/jdoe42/s3cr3tPass/7.mp4");
         assert_hidden("http://iptv.example/timeshift/jdoe42/s3cr3tPass/60/2026-11-18:20-00/9.ts");
         assert_eq!(

@@ -49,7 +49,7 @@ export class RestreamModalComponent implements OnInit, OnDestroy {
     try {
       await invoke("start_restream", { channel: this.channel, port: this.networkInfo!.port });
     } catch (e) {
-      this.error.handleError(e);
+      this.error.handlePlayError(e);
     }
     this.started = false;
     this.loading = false;
@@ -97,5 +97,7 @@ export class RestreamModalComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.toUnlisten.forEach((x) => x());
+    // Without this window there is no way to stop it.
+    if (this.loading || this.started) invoke("stop_restream").catch(console.error);
   }
 }
