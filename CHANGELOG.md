@@ -11,6 +11,8 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+## [1.8.5] - 2026-12-27
+
 ### Fixed
 
 - A channel keeps its playing mark when you open another view or category and come back, so a click on it stops it. Before, the mark was gone and a click opened the channel a second time. The mark now says "Playing", and the **Watch** button of a channel that plays says **Stop**.
