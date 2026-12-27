@@ -173,7 +173,10 @@ pub fn run() {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
-            tauri::RunEvent::Exit => mpv::close_all(),
+            tauri::RunEvent::Exit => {
+                restream::close();
+                mpv::close_all();
+            }
             _ => {}
         });
 }
@@ -569,22 +572,15 @@ async fn on_start_check_epg(
 }
 
 #[tauri::command]
-async fn start_restream(
-    port: u16,
-    state: State<'_, Mutex<AppState>>,
-    app: AppHandle,
-    channel: Channel,
-) -> Result<(), String> {
-    crate::restream::start_restream(port, state, app, channel)
+async fn start_restream(port: u16, app: AppHandle, channel: Channel) -> Result<(), String> {
+    crate::restream::start_restream(port, app, channel)
         .await
         .map_err(map_err_frontend)
 }
 
 #[tauri::command]
-async fn stop_restream(state: State<'_, Mutex<AppState>>) -> Result<(), String> {
-    crate::restream::stop_restream(state)
-        .await
-        .map_err(map_err_frontend)
+fn stop_restream() {
+    crate::restream::stop_restream();
 }
 
 #[tauri::command]
@@ -628,6 +624,7 @@ fn clear_history() -> Result<(), String> {
 /// mpv windows would otherwise keep playing. Synchronous, so it may wait for mpv to exit.
 #[tauri::command]
 fn close_players() {
+    restream::close();
     mpv::close_all();
 }
 

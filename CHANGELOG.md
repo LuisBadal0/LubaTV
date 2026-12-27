@@ -11,6 +11,13 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Re-streaming keeps going when the channel drops: LubaTV opens it again and the people watching stay connected. Before, it stopped at the first drop.
+- Closing LubaTV while it re-streams now ends the re-stream. Before, it could go on in the background and use up a connection at your provider.
+- Re-streaming tells you when its port is used by another program or when the channel can't be opened, instead of failing without a message.
+- Re-streaming works for channels with **Ignore SSL** turned on and a plain `http` address.
+
 ## [1.8.4] - 2026-12-11
 
 ### Fixed
