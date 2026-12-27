@@ -208,9 +208,11 @@ pub async fn remove_from_play_stop(
 }
 
 pub async fn handle_max_streams(source: &Source, state: &State<'_, Mutex<AppState>>) -> Result<()> {
-    if let Some((_, token)) = take_oldest_stream(source, state).await? {
+    if let Some((key, token)) = take_oldest_stream(source, state).await? {
+        crate::mpv::close_window(source.id, &key);
         token.cancel();
     }
+    crate::mpv::wait_for_closing(source).await;
     Ok(())
 }
 
