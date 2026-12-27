@@ -13,6 +13,7 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ### Fixed
 
+- Movies in M3U playlists are listed under **Movies** in more cases: other video types (`avi`, `mov`, `m4v` and `wmv`), capital letters, addresses with a token after the file name, and provider links with `/movie/` or `/series/` in them. Before, they were listed as live channels. Refresh the source to move them.
 - Channels, movies and catch-up now play for Xtream providers whose address has a folder in it, such as `http://host/panel/player_api.php`. LubaTV also offers to complete such an address when you add the source. Refresh the source for the new addresses.
 - Live TV now plays for Xtream providers that only offer it as HLS (`m3u8`). Refresh the source to switch its channels over.
 - The TV guide no longer leaves out programmes when the provider gives their end only as a date and time.
