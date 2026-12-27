@@ -37,6 +37,7 @@ import { UpdatePromptComponent } from './update-prompt/update-prompt.component';
 import { UpdateScreenComponent } from './update-screen/update-screen.component';
 import { ReleaseNotesComponent } from './release-notes/release-notes.component';
 import { WhatsNewModalComponent } from './whats-new-modal/whats-new-modal.component';
+import { RefreshAnywayModalComponent } from './refresh-anyway-modal/refresh-anyway-modal.component';
 import { WindowControlsComponent } from './window-controls/window-controls.component';
 import { ShortcutsHelpComponent } from './shortcuts-help/shortcuts-help.component';
 
@@ -81,6 +82,7 @@ import { TimeUntilPipe } from './pipes/time-until.pipe';
     WhatsNewModalComponent,
     WindowControlsComponent,
     ShortcutsHelpComponent,
+    RefreshAnywayModalComponent,
   ],
   imports: [
     BrowserModule,

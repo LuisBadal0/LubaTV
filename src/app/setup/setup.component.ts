@@ -10,6 +10,7 @@ import { ConfirmModalComponent } from "./confirm-modal/confirm-modal.component";
 import { MemoryService } from "../memory.service";
 import { ErrorService } from "../error.service";
 import { ConfirmDeleteModalComponent } from "../confirm-delete-modal/confirm-delete-modal.component";
+import { xtreamApiUrl } from "../utils";
 
 @Component({
     selector: "app-setup",
@@ -180,18 +181,17 @@ export class SetupComponent {
       this.source.url = `http://${this.source.url}`;
       this.toastr.info("Since the given URL lacked a protocol, http was assumed");
     }
-    let url = new URL(this.source.url);
-    if (url.pathname == "/") {
-      let result = await this.modalService.open(ConfirmModalComponent, {
-        keyboard: false,
-        backdrop: "static",
-      }).result;
-      if (result == "correct") {
-        url.pathname = "/player_api.php";
-        this.source.url = url.toString();
-      }
-    }
     try {
+      const corrected = xtreamApiUrl(this.source.url);
+      if (corrected) {
+        let result = await this.modalService.open(ConfirmModalComponent, {
+          keyboard: false,
+          backdrop: "static",
+        }).result;
+        if (result == "correct") {
+          this.source.url = corrected;
+        }
+      }
       await invoke("get_xtream", { source: this.source });
       this.success();
     } catch (e) {

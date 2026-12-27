@@ -75,7 +75,11 @@ pub struct XtreamStatus {
 
 #[derive(Clone, PartialEq, Debug, Deserialize, Serialize)]
 pub struct XtreamStatusUserInfo {
+    #[serde(default)]
     pub exp_date: serde_json::Value,
+    /// The formats live channels come in, such as `["m3u8", "ts"]`.
+    #[serde(default)]
+    pub allowed_output_formats: serde_json::Value,
 }
 
 #[derive(Clone, PartialEq, Debug, Deserialize, Serialize)]
@@ -193,8 +197,6 @@ pub struct EPGNotify {
 pub struct AppState {
     pub notify_stop: Arc<AtomicBool>,
     pub thread_handle: Option<JoinHandle<Result<(), anyhow::Error>>>,
-    pub restream_stop_signal: Arc<AtomicBool>,
-
     pub play_stop: HashMap<i64, IndexMap<String, CancellationToken>>,
 }
 

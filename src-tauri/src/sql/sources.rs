@@ -175,6 +175,24 @@ pub fn update_source(source: Source) -> Result<()> {
     Ok(())
 }
 
+/// How many items of each media type a source has. Episodes are left out: they are only loaded
+/// when a series is opened, so a refresh starts without them.
+pub fn count_by_media_type(tx: &Transaction, source_id: i64) -> Result<HashMap<u8, usize>> {
+    let counts = tx
+        .prepare(
+            r#"
+              SELECT media_type, COUNT(*)
+              FROM channels
+              WHERE source_id = ?
+              AND series_id IS NULL
+              GROUP BY media_type
+            "#,
+        )?
+        .query_map(params![source_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<_, rusqlite::Error>>()?;
+    Ok(counts)
+}
+
 pub fn wipe(tx: &Transaction, id: i64) -> Result<()> {
     delete_seasons_by_source(tx, id)?;
     delete_channels_by_source(tx, id)?;
