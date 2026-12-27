@@ -15,6 +15,8 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 - A refresh no longer wipes your library when the provider is having trouble. If a source comes back with less than a quarter of what you had, or an Xtream account without its live TV, movies or series, LubaTV now keeps what you have, says why, and lets you choose to refresh anyway. Before, everything missing was deleted, with its favorites and history.
 - A playlist link that answers with a web page, a playlist file without channels, or an account with nothing in it, now shows an error. Before, it emptied the source, or was added as an empty one.
+- A recording is no longer lost when the channel drops for a moment. Recording goes on in a new file next to the first one, such as "News (2).mp4". Before, it started the same file over and everything recorded until then was gone.
+- Stopping a recording from LubaTV, or quitting LubaTV while it records, now leaves a file you can play. Before, the file was cut off and players couldn't open it.
 
 ## [1.8.4] - 2026-12-11
 
