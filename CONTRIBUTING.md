@@ -122,6 +122,10 @@ run fails, re-run it. If it can no longer be re-run, run **Build and Release** b
 same approval. For an urgent fix, open the release pull request right after the fix merges.
 Don't create tags or releases by hand.
 
+Until the version is released, CI compresses the full Windows installer as small as it goes
+(LZMA), which takes about two minutes. Builds of a version that is already released are only
+checks, so they use zlib (`src-tauri/tauri.windows-check.conf.json`) and finish sooner.
+
 Merging the release pull request builds everything, then waits for the maintainer to approve the
 `release` environment run, which signs the update installers and publishes. The update installers
 are signed with the `TAURI_SIGNING_PRIVATE_KEY` secret of that environment, which only `main` can

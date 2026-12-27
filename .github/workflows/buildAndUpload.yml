@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.read.outputs.version }}
+      released: ${{ steps.released.outputs.released }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +53,20 @@ jobs:
         run: |
           bash .github/scripts/test-release-notes.sh
           bash .github/scripts/release-notes.sh "$VERSION" > /dev/null
+
+      # The build compresses a version that can still be released as small as it goes, and the
+      # rest faster. Anything but a clear "it is released" counts as not released.
+      - name: Is this version already released?
+        id: released
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.read.outputs.version }}
+        run: |
+          released=false
+          if gh release view "v$VERSION" >/dev/null 2>&1; then released=true; fi
+          echo "v$VERSION released: $released"
+          echo "released=$released" >> "$GITHUB_OUTPUT"
 
       - name: Agent hooks work
         run: |
@@ -115,12 +130,19 @@ jobs:
       - name: Build Windows installers
         if: matrix.os == 'windows-latest'
         shell: pwsh
+        env:
+          RELEASED: ${{ needs.version.outputs.released }}
         run: |
           $bundle = "src-tauri/target/release/bundle"
           New-Item -ItemType Directory installers | Out-Null
 
           # Full installers, with the player files, for new installs.
-          npm run build:windows
+          # The default compression (LZMA) takes about two minutes on their 250 MB. A version
+          # that is already released is never published from this build, so it uses zlib: the
+          # same installer, a little larger.
+          $check = @()
+          if ($env:RELEASED -eq "true") { $check = "--", "--config", "src-tauri/tauri.windows-check.conf.json" }
+          npm run build:windows @check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item "$bundle/nsis/*-setup.exe", "$bundle/msi/*.msi" installers/
 
