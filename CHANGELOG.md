@@ -11,6 +11,10 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Movies in M3U playlists are listed under **Movies** in more cases: other video types (`avi`, `mov`, `m4v` and `wmv`), capital letters, addresses with a token after the file name, and provider links with `/movie/` or `/series/` in them. Before, they were listed as live channels. Refresh the source to move them.
+
 ## [1.8.4] - 2026-12-11
 
 ### Fixed

@@ -280,8 +280,8 @@ fn get_channel_from_lines(
         name: name.trim().to_string(),
         group: group.map(|x| x.trim().to_string()),
         image: image.map(|x| x.trim().to_string()),
-        url: Some(second.clone()),
-        media_type: get_media_type(second),
+        media_type: get_media_type(&second),
+        url: Some(second),
         source_id: Some(source_id),
         series_id: None,
         group_id: None,
@@ -295,18 +295,114 @@ fn get_channel_from_lines(
     Ok(channel)
 }
 
-fn get_media_type(url: String) -> u8 {
-    if url.ends_with(".mp4") || url.ends_with(".mkv") {
+/// Extensions only movies come with. Not `webm` or `mpg`, which live channels use too.
+const MOVIE_EXTENSIONS: [&str; 6] = ["mp4", "mkv", "avi", "mov", "m4v", "wmv"];
+
+/// Whether an address in a playlist is a movie or a live channel, which playlists don't say.
+/// When in doubt it is a live channel, since those are opened again when they drop.
+fn get_media_type(url: &str) -> u8 {
+    let url = url.trim().to_ascii_lowercase();
+    // Some playlists add options for the player after a `|`.
+    let address = url.split(['#', '|']).next().unwrap_or_default();
+    let (address, query) = address.split_once('?').unwrap_or((address, ""));
+    let parts = path_parts(address);
+    if let [.., kind, _user, _password, id] = parts[..]
+        && is_stream_id(id)
+    {
+        // Providers with Xtream accounts say it in the address.
+        match kind {
+            "live" => return media_type::LIVESTREAM,
+            "movie" | "series" => return media_type::MOVIE,
+            _ => {}
+        }
+    }
+    let is_movie = is_movie_file(&parts)
+        // As in `play.php?file=film.mkv`.
+        || query
+            .split('&')
+            .map(|param| param.split_once('=').map_or(param, |(_, value)| value))
+            .any(|value| is_movie_file(&path_parts(value)))
+        // As in `/vod/123`.
+        || matches!(parts[..], [.., "movie" | "movies" | "vod", id]
+            if id.bytes().all(|b| b.is_ascii_digit()) && !parts.contains(&"live"));
+    if is_movie {
         media_type::MOVIE
     } else {
         media_type::LIVESTREAM
     }
 }
 
+/// The folders and file name of an address, without its host, or of a local path.
+fn path_parts(address: &str) -> Vec<&str> {
+    let path = match address.split_once("://") {
+        Some((_, rest)) => rest.split_once('/').map_or("", |(_, path)| path),
+        None => address,
+    };
+    path.split(['/', '\\'])
+        .filter(|part| !part.is_empty())
+        .collect()
+}
+
+fn is_movie_file(parts: &[&str]) -> bool {
+    parts
+        .last()
+        .and_then(|file| file.rsplit_once('.'))
+        .is_some_and(|(_, extension)| MOVIE_EXTENSIONS.contains(&extension))
+}
+
+/// A number, with or without an extension: how Xtream providers name streams.
+fn is_stream_id(file: &str) -> bool {
+    let id = file.split_once('.').map_or(file, |(id, _)| id);
+    !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
+}
+
 #[cfg(test)]
 mod test_m3u {
 
-    use crate::m3u::{get_channel_from_lines, is_address_line};
+    use crate::m3u::{get_channel_from_lines, get_media_type, is_address_line};
+    use crate::media_type;
+
+    #[test]
+    fn tells_movies_from_live_channels() {
+        for movie in [
+            "http://host.example/a/film.mp4",
+            "http://host.example/a/film.MKV",
+            "http://host.example/a/film.avi?token=a.b/c",
+            "http://host.example/play.php?file=film.mkv",
+            "http://host.example/play.php?film.mkv",
+            "http://host.example/play.php?file=films/film.mkv&token=abc",
+            "http://host.example/a/film.mkv|User-Agent=Player",
+            "http://nas.example/music/live/queen/1986/wembley.mkv",
+            "http://host.example/movie/user/pass/5",
+            "http://host.example/panel/series/user/pass/5.m3u8",
+            "http://host.example/vod/5",
+            "C:\\Videos\\film.mkv",
+        ] {
+            assert_eq!(get_media_type(movie), media_type::MOVIE, "{movie}");
+        }
+        for live in [
+            "http://host.example/1111/1111.ts",
+            "http://host.example/user/pass/5",
+            "http://host.example/live/user/pass/5.mp4",
+            // Channels that show movies all day.
+            "https://host.example/movies/index.m3u8",
+            "https://movies.example/vod/channel/live.m3u8",
+            "https://cdn.example/movie/hls/1080p/index.m3u8",
+            "http://host.example/movies/channel.flv",
+            "http://host.example/live/movies/7",
+            "rtmp://host.example/live/series/stream",
+            "http://host.example:8000/live.webm",
+            "http://movie/a/b/5",
+            "http://station.mov",
+            "http://host.example/channel.m3u8?referer=https://station.mov",
+            "http://host.example",
+            "http://host.example/play.php?file=channel.ts",
+            "rtsp://host.example/5",
+            "",
+        ] {
+            assert_eq!(get_media_type(live), media_type::LIVESTREAM, "{live}");
+        }
+    }
 
     #[test]
     fn comments_and_tags_are_not_addresses() {
