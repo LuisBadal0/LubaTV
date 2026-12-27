@@ -39,6 +39,7 @@ const ARG_HWDEC: &str = "--hwdec=auto";
 const ARG_GPU_NEXT: &str = "--vo=gpu-next";
 const ARG_GPU_PROFILE_HIGH_QUALITY: &str = "--profile=high-quality";
 const ARG_IPC_SERVER: &str = "--input-ipc-server=";
+const ARG_SCRIPT: &str = "--script=";
 const ARG_FILES_START: &str = "--{";
 const ARG_FILES_END: &str = "--}";
 
@@ -75,11 +76,17 @@ const HTTP_REFERRER: &str = "referer:";
 /// Error output kept per channel (the most recent part), so a long-running stream can't
 /// grow it without bound.
 const MAX_OUTPUT: usize = 16 * 1024;
+/// How long mpv gets to finish a recording once it is stopped: a long one on a slow disk
+/// takes a while.
+const FINISH_RECORDING_TIMEOUT: Duration = Duration::from_secs(15);
 /// Looked up for each window: on Windows, a newer mpv may have been downloaded meanwhile.
 fn mpv_path() -> String {
     get_bin(MPV_BIN_NAME)
 }
 static YTDLP_PATH: LazyLock<String> = LazyLock::new(|| find_macos_bin(YTDLP_BIN_NAME));
+
+/// Keeps the earlier part of a recording when its stream drops and mpv opens it again.
+const RECORDING_SCRIPT: &str = include_str!("recording.lua");
 
 /// The open mpv windows.
 static WINDOWS: LazyLock<std::sync::Mutex<Vec<Arc<Window>>>> = LazyLock::new(Default::default);
@@ -114,6 +121,7 @@ pub async fn play(
         source_id,
         key: key.clone(),
         save_position: args.save_position,
+        recording: args.recording,
     };
     let session = owner.session;
 
@@ -124,6 +132,9 @@ pub async fn play(
         match crate::utils::take_oldest_stream(source, &state).await {
             Ok(Some((old_key, old_token))) => {
                 window = take_over(source_id, &old_key, owner.clone(), &args).await;
+                if window.is_none() {
+                    close_window(source_id, &old_key);
+                }
                 // Stops the old stream. If its window was taken over, it is no longer that
                 // stream's to close, so only its play() call returns.
                 old_token.cancel();
@@ -134,7 +145,12 @@ pub async fn play(
     }
     let window = match window {
         Some(window) => window,
-        None => Window::open(&args, owner)?,
+        None => {
+            if let Some(source) = source.as_ref() {
+                wait_for_closing(source).await;
+            }
+            Window::open(&args, owner)?
+        }
     };
 
     let token = CancellationToken::new();
@@ -165,9 +181,44 @@ pub async fn cancel_play(
 ) -> Result<()> {
     log::log(format!("Cancelling play for channel: {}", key));
     let token = crate::utils::remove_from_play_stop(state, &source_id, &key).await?;
-    let token = token.context("no channel found")?;
-    token.cancel();
+    match token {
+        Some(token) => {
+            close_window(Some(source_id), &key);
+            token.cancel();
+        }
+        // Stopped already, and still finishing its recording.
+        None if is_closing(Some(source_id), &key) => {}
+        None => bail!("no channel found"),
+    }
     Ok(())
+}
+
+fn windows_where(filter: impl Fn(&Window) -> bool) -> Vec<Arc<Window>> {
+    let windows = WINDOWS.lock().unwrap();
+    windows.iter().filter(|w| filter(w)).cloned().collect()
+}
+
+/// Closes the window playing `key` of this source, if there is one.
+pub fn close_window(source_id: Option<i64>, key: &str) {
+    for window in windows_where(|w| w.plays(source_id, key)) {
+        window.close.cancel();
+    }
+}
+
+fn is_closing(source_id: Option<i64>, key: &str) -> bool {
+    !windows_where(|w| w.close.is_cancelled() && w.plays(source_id, key)).is_empty()
+}
+
+/// Waits for this source's windows that are closing, if they still use up its stream limit:
+/// a new stream would be refused.
+pub async fn wait_for_closing(source: &Source) {
+    let open = windows_where(|w| w.owner.borrow().source_id == source.id);
+    if open.len() < source.max_streams.unwrap_or(1).into() {
+        return;
+    }
+    let closing = open.iter().filter(|w| w.close.is_cancelled());
+    let exited = futures::future::join_all(closing.map(|w| w.exited.cancelled()));
+    _ = tokio::time::timeout(FINISH_RECORDING_TIMEOUT, exited).await;
 }
 
 /// Closes every mpv window LubaTV opened. Called when LubaTV exits, and before an update: the
@@ -180,9 +231,16 @@ pub fn close_all() {
     for window in &windows {
         window.close.cancel();
     }
+    let recording = windows.iter().any(|w| w.owner.borrow().recording);
+    let limit = Duration::from_secs(3)
+        + if recording {
+            FINISH_RECORDING_TIMEOUT
+        } else {
+            Duration::ZERO
+        };
     tauri::async_runtime::block_on(async {
         let all_exited = futures::future::join_all(windows.iter().map(|w| w.exited.cancelled()));
-        _ = tokio::time::timeout(Duration::from_secs(3), all_exited).await;
+        _ = tokio::time::timeout(limit, all_exited).await;
     });
 }
 
@@ -199,11 +257,10 @@ async fn take_over(
         .unwrap()
         .iter()
         .find(|window| {
-            let current = window.owner.borrow();
             !window.exited.is_cancelled()
+                && !window.close.is_cancelled()
                 && window.global == args.global
-                && current.source_id == source_id
-                && current.key == key
+                && window.plays(source_id, key)
         })
         .cloned()?;
     match window.load(owner, args).await {
@@ -227,6 +284,7 @@ struct Owner {
     source_id: Option<i64>,
     key: String,
     save_position: bool,
+    recording: bool,
 }
 
 /// An mpv process and its window.
@@ -297,7 +355,7 @@ impl Window {
         let status = tokio::select! {
             status = child.wait() => Some(status),
             _ = self.close.cancelled() => {
-                _ = child.kill().await;
+                self.quit(&mut child).await;
                 None
             }
         };
@@ -324,6 +382,30 @@ impl Window {
         self.exited.cancel();
     }
 
+    fn plays(&self, source_id: Option<i64>, key: &str) -> bool {
+        let owner = self.owner.borrow();
+        owner.source_id == source_id && owner.key == key
+    }
+
+    /// Ends mpv. While it records it is asked to quit first, since a recording that is cut
+    /// off can't be played.
+    async fn quit(&self, child: &mut Child) {
+        let recording = self.owner.borrow().recording;
+        if recording {
+            let quit = async {
+                _ = ipc::send(&self.ipc_path, &[json!(["quit"])]).await;
+                child.wait().await
+            };
+            if tokio::time::timeout(FINISH_RECORDING_TIMEOUT, quit)
+                .await
+                .is_ok()
+            {
+                return;
+            }
+        }
+        _ = child.kill().await;
+    }
+
     /// Replaces what the window plays with a new channel.
     async fn load(&self, owner: Owner, args: &PlayArgs) -> Result<()> {
         if self.exited.is_cancelled() {
@@ -341,7 +423,11 @@ impl Window {
             PROP_LOOP_PLAYLIST,
             if args.live { "inf" } else { NO }
         ]));
-        commands.push(json!(["set_property", PROP_PREFETCH_PLAYLIST, args.live]));
+        commands.push(json!([
+            "set_property",
+            PROP_PREFETCH_PLAYLIST,
+            args.live && !args.recording
+        ]));
         let first_load = commands.len();
         let options = args.loadfile_options();
         for (i, url) in args.urls.iter().enumerate() {
@@ -424,6 +510,7 @@ struct PlayArgs {
     file_options: Vec<(&'static str, String)>,
     global: Vec<String>,
     live: bool,
+    recording: bool,
     save_position: bool,
 }
 
@@ -433,7 +520,9 @@ impl PlayArgs {
         let mut args = self.global.clone();
         if self.live {
             args.push(format!("--{PROP_LOOP_PLAYLIST}=inf"));
-            args.push(format!("--{PROP_PREFETCH_PLAYLIST}={YES}"));
+            // Nothing read early while recording: it would be missing from the recording.
+            let prefetch = if self.recording { NO } else { YES };
+            args.push(format!("--{PROP_PREFETCH_PLAYLIST}={prefetch}"));
         }
         args.push(format!("{ARG_IPC_SERVER}{ipc_path}"));
         // Options inside --{ ... --} only apply to these files.
@@ -536,13 +625,36 @@ fn get_play_args(
         let mut params = winsplit::split(&mpv_params);
         global.append(&mut params);
     }
+    // In every window, since a recording can start in one that is already open. After the
+    // user's options, which may replace the list of scripts.
+    match write_recording_script(crate::utils::project_dirs()?.cache_dir()) {
+        Ok(script) => global.push(format!("{ARG_SCRIPT}{script}")),
+        Err(e) if record => return Err(e),
+        Err(e) => log::log(format!("{e:?}")),
+    }
     Ok(PlayArgs {
         urls,
         file_options,
         global,
         live,
+        recording: record,
         save_position,
     })
+}
+
+/// Writes the recording script where mpv can load it, and returns its path.
+fn write_recording_script(folder: &Path) -> Result<String> {
+    let path = folder.join("recording.lua");
+    // Replaced in one step and only when it differs, so a window that is starting never
+    // reads half a file.
+    if !std::fs::read_to_string(&path).is_ok_and(|current| current == RECORDING_SCRIPT) {
+        std::fs::create_dir_all(folder)?;
+        let new = folder.join("recording.lua.new");
+        std::fs::write(&new, RECORDING_SCRIPT)
+            .and_then(|_| std::fs::rename(&new, &path))
+            .with_context(|| format!("Could not write {}", path.display()))?;
+    }
+    Ok(path.to_string_lossy().to_string())
 }
 
 /// mpv reads any argument that starts with `-` as an option, even between `--{` and `--}`,
@@ -980,6 +1092,7 @@ mod tests {
                 .map(String::from)
                 .to_vec(),
             live: true,
+            recording: false,
             save_position: false,
         }
     }
@@ -990,6 +1103,7 @@ mod tests {
             source_id: Some(1),
             key: key.to_string(),
             save_position: false,
+            recording: false,
         }
     }
 
@@ -1142,6 +1256,90 @@ mod tests {
             }
         });
         format!("http://{address}/live/user/pass/1.ts")
+    }
+
+    /// Makes an encoded test video, as streams are.
+    fn make_clip(file: &str, seconds: &str) {
+        let source = format!("testsrc2=duration={seconds}:size=320x240:rate=25");
+        let made = std::process::Command::new(get_bin("ffmpeg"))
+            .args(["-v", "error", "-y", "-f", "lavfi", "-i", &source, file])
+            .status()
+            .unwrap();
+        assert!(made.success());
+    }
+
+    #[tokio::test]
+    #[ignore = "needs mpv"]
+    async fn a_dropped_stream_keeps_the_earlier_recording() {
+        let _serial = serial();
+        let folder =
+            std::env::temp_dir().join(format!("lubatv-recording-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = |name: &str| folder.join(name).to_string_lossy().to_string();
+        // A half-second clip, looped as a live channel is: each end is a dropped stream.
+        let clip = path("clip.mkv");
+        make_clip(&clip, "0.5");
+        let record = path("News 1.0.mkv");
+        let mut play = args(&clip, "News", &[(OPT_RECORD, &record)]);
+        let script = write_recording_script(&folder).unwrap();
+        play.global.push(format!("{ARG_SCRIPT}{script}"));
+        play.recording = true;
+        let window = Window::open(&play, owner("1")).unwrap();
+        let third = folder.join("News 1.0 (3).mkv");
+        for _ in 0..100 {
+            if third.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        window.close.cancel();
+        window.exited.cancelled().await;
+
+        let size = |name: &str| std::fs::metadata(folder.join(name)).map_or(0, |m| m.len());
+        let (first, second) = (size("News 1.0.mkv"), size("News 1.0 (2).mkv"));
+        assert!(third.exists());
+        // Finished parts are whole: the same clip each time.
+        assert!(first > 0 && first == second, "{first} {second}");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "needs mpv"]
+    async fn stopping_a_recording_leaves_a_playable_file() {
+        let _serial = serial();
+        let folder = std::env::temp_dir().join(format!("lubatv-stop-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let clip = folder.join("clip.mkv").to_string_lossy().to_string();
+        make_clip(&clip, "20");
+        let record = folder.join("News.mp4").to_string_lossy().to_string();
+        let play = args(&clip, "News", &[(OPT_RECORD, &record)]);
+        let mut recorder = owner("1");
+        recorder.recording = true;
+        let window = Window::open(&play, recorder).unwrap();
+        eventually(&window, "title", "News").await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let playing = window.owner.borrow().clone();
+        close_window(playing.source_id, &playing.key);
+
+        // While it finishes, no channel can move into it, and the next stream waits for it.
+        assert!(is_closing(playing.source_id, &playing.key));
+        let taken = take_over(playing.source_id, &playing.key, owner("2"), &play).await;
+        assert!(taken.is_none());
+        let mut source: Source =
+            serde_json::from_value(json!({"name": "Test", "source_type": 0, "enabled": true}))
+                .unwrap();
+        source.id = playing.source_id;
+        wait_for_closing(&source).await;
+        assert!(window.exited.is_cancelled());
+
+        // ffmpeg only knows the length of a file that was finished.
+        let info = std::process::Command::new(get_bin("ffmpeg"))
+            .args(["-hide_banner", "-i", &record])
+            .output()
+            .unwrap();
+        let info = String::from_utf8_lossy(&info.stderr).to_string();
+        assert!(info.contains("Duration: 00:00:"), "{info}");
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     /// The per-file options get_play_args adds for a live channel.

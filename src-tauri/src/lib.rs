@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use anyhow::Context;
 use anyhow::Error;
 
+use refresh::{HeldBack, Import, Loss};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex;
 use types::{
@@ -27,6 +28,7 @@ pub mod m3u;
 pub mod media_type;
 pub mod mpv;
 pub mod player_files;
+pub mod refresh;
 pub mod restream;
 pub mod settings;
 pub mod share;
@@ -173,7 +175,10 @@ pub fn run() {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
-            tauri::RunEvent::Exit => mpv::close_all(),
+            tauri::RunEvent::Exit => {
+                restream::close();
+                mpv::close_all();
+            }
             _ => {}
         });
 }
@@ -247,12 +252,12 @@ fn map_err_frontend(e: Error) -> String {
 
 #[tauri::command(async)]
 fn get_m3u8(source: Source) -> Result<(), String> {
-    m3u::read_m3u8(source, false).map_err(map_err_frontend)
+    m3u::read_m3u8(source, Import::Add).map_err(map_err_frontend)
 }
 
 #[tauri::command]
 async fn get_m3u8_from_link(source: Source) -> Result<(), String> {
-    m3u::get_m3u8_from_link(source, false)
+    m3u::get_m3u8_from_link(source, Import::Add)
         .await
         .map_err(map_err_frontend)
 }
@@ -291,16 +296,29 @@ fn bulk_update(filters: Filters, action: u8) -> Result<(), String> {
 
 #[tauri::command]
 async fn get_xtream(source: Source) -> Result<(), String> {
-    xtream::get_xtream(source, false)
+    xtream::get_xtream(source, Import::Add)
         .await
         .map_err(map_err_frontend)
 }
 
+/// Refreshes a source. Answers with the reason when the refresh was held back because too much
+/// of the source would go; calling again with that loss as `accepted` saves it.
 #[tauri::command]
-async fn refresh_source(source: Source) -> Result<(), String> {
-    utils::refresh_source(source)
-        .await
-        .map_err(map_err_frontend)
+async fn refresh_source(
+    source: Source,
+    accepted: Option<Loss>,
+) -> Result<Option<HeldBack>, String> {
+    let import = accepted.map_or(Import::Refresh, Import::RefreshAnyway);
+    match utils::refresh_source(source, import).await {
+        Ok(()) => Ok(None),
+        Err(e) => match e.downcast_ref::<HeldBack>() {
+            Some(held) => Ok(Some(HeldBack {
+                reason: log::redact(&held.reason),
+                loss: held.loss.clone(),
+            })),
+            None => Err(map_err_frontend(e)),
+        },
+    }
 }
 
 #[tauri::command]
@@ -569,22 +587,15 @@ async fn on_start_check_epg(
 }
 
 #[tauri::command]
-async fn start_restream(
-    port: u16,
-    state: State<'_, Mutex<AppState>>,
-    app: AppHandle,
-    channel: Channel,
-) -> Result<(), String> {
-    crate::restream::start_restream(port, state, app, channel)
+async fn start_restream(port: u16, app: AppHandle, channel: Channel) -> Result<(), String> {
+    crate::restream::start_restream(port, app, channel)
         .await
         .map_err(map_err_frontend)
 }
 
 #[tauri::command]
-async fn stop_restream(state: State<'_, Mutex<AppState>>) -> Result<(), String> {
-    crate::restream::stop_restream(state)
-        .await
-        .map_err(map_err_frontend)
+fn stop_restream() {
+    crate::restream::stop_restream();
 }
 
 #[tauri::command]
@@ -628,6 +639,7 @@ fn clear_history() -> Result<(), String> {
 /// mpv windows would otherwise keep playing. Synchronous, so it may wait for mpv to exit.
 #[tauri::command]
 fn close_players() {
+    restream::close();
     mpv::close_all();
 }
 

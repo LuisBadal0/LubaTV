@@ -1,5 +1,6 @@
 use crate::log;
 use crate::media_type;
+use crate::refresh::{self, Import};
 use crate::source_type;
 use crate::sql;
 use crate::sql::insert_season;
@@ -195,7 +196,17 @@ fn build_xtream_url(source: &mut Source) -> Result<Url> {
     Ok(url)
 }
 
-pub async fn get_xtream(mut source: Source, wipe: bool) -> Result<()> {
+/// What the provider answered for each list a source is made of.
+struct Answers {
+    live: Result<Vec<XtreamStream>>,
+    live_cats: Result<Vec<XtreamCategory>>,
+    vods: Result<Vec<XtreamStream>>,
+    vods_cats: Result<Vec<XtreamCategory>>,
+    series: Result<Vec<XtreamStream>>,
+    series_cats: Result<Vec<XtreamCategory>>,
+}
+
+pub async fn get_xtream(mut source: Source, import: Import) -> Result<()> {
     let url = build_xtream_url(&mut source)?;
     let user_agent = get_user_agent_from_source(&source)?;
     let (status, live, live_cats, vods, vods_cats, series, series_cats) = join!(
@@ -215,57 +226,86 @@ pub async fn get_xtream(mut source: Source, wipe: bool) -> Result<()> {
             &user_agent
         ),
     );
+    let mut answers = Answers {
+        live,
+        live_cats,
+        vods,
+        vods_cats,
+        series,
+        series_cats,
+    };
     let mut sql = sql::get_conn()?;
     let tx = sql.transaction()?;
     let status = status.map_err(anyhow::Error::from).flatten();
-    let live_extension = choose_live_extension(&tx, status, source.id.filter(|_| wipe))?;
+    let refreshed = source.id.filter(|_| import.replaces());
+    let live_extension = choose_live_extension(&tx, status, refreshed)?;
+    for stream in answers.live.iter_mut().flatten() {
+        stream
+            .container_extension
+            .get_or_insert_with(|| live_extension.to_string());
+    }
+    save_answers(&tx, source, answers, import)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Saves what the provider answered. On an error the caller must not commit: the source's old
+/// channels may be gone already.
+fn save_answers(
+    tx: &Transaction,
+    mut source: Source,
+    answers: Answers,
+    import: Import,
+) -> Result<()> {
+    let Answers {
+        live,
+        live_cats,
+        vods,
+        vods_cats,
+        series,
+        series_cats,
+    } = answers;
     let mut channel_preserve: Vec<ChannelPreserve> = Vec::new();
-    if wipe {
-        channel_preserve =
-            sql::get_preserve(&tx, source.id.context("no source id")?).unwrap_or_default();
-        sql::wipe(&tx, source.id.context("Source should have id")?)?;
+    let mut before = refresh::Counts::new();
+    if import.replaces() {
+        let id = source.id.context("Source should have id")?;
+        before = sql::count_by_media_type(tx, id)?;
+        channel_preserve = sql::get_preserve(tx, id)?;
+        sql::wipe(tx, id)?;
     } else {
-        source.id = Some(sql::create_or_find_source_by_name(&tx, &source)?);
+        source.id = Some(sql::create_or_find_source_by_name(tx, &source)?);
     }
     let mut failures = Vec::new();
-    live.map(|mut live: Vec<XtreamStream>| {
-        for stream in &mut live {
-            stream
-                .container_extension
-                .get_or_insert_with(|| live_extension.to_string());
-        }
-        live
-    })
-    .and_then(|live| process_xtream(&tx, live, live_cats?, &source, media_type::LIVESTREAM))
-    .unwrap_or_else(|e| failures.push(e.context("Failed to load live TV")));
-    vods.and_then(|vods: Vec<XtreamStream>| {
-        process_xtream(&tx, vods, vods_cats?, &source, media_type::MOVIE)
-    })
-    .unwrap_or_else(|e| failures.push(e.context("Failed to load movies")));
+    live.and_then(|live| process_xtream(tx, live, live_cats?, &source, media_type::LIVESTREAM))
+        .unwrap_or_else(|e| {
+            failures.push((media_type::LIVESTREAM, e.context("Failed to load live TV")))
+        });
+    vods.and_then(|vods| process_xtream(tx, vods, vods_cats?, &source, media_type::MOVIE))
+        .unwrap_or_else(|e| failures.push((media_type::MOVIE, e.context("Failed to load movies"))));
     series
-        .and_then(|series: Vec<XtreamStream>| {
-            process_xtream(&tx, series, series_cats?, &source, media_type::SERIE)
-        })
-        .unwrap_or_else(|e| failures.push(e.context("Failed to load series")));
-    for failure in &failures {
+        .and_then(|series| process_xtream(tx, series, series_cats?, &source, media_type::SERIE))
+        .unwrap_or_else(|e| failures.push((media_type::SERIE, e.context("Failed to load series"))));
+    for (_, failure) in &failures {
         log::log(format!("{:?}", failure));
     }
     if failures.len() == 3 {
-        match tx.rollback() {
-            Ok(_) => {}
-            Err(e) => log::log(format!("Failed to rollback tx: {:?}", e)),
-        }
         // All three failed, most often for the same reason, so the first one says why.
-        let first = failures.swap_remove(0);
+        let (_, first) = failures.swap_remove(0);
         return Err(first.context(
             "Too many Xtream requests failed: live TV, movies and series all failed to load",
         ));
     }
-    if wipe {
-        sql::restore_preserve(&tx, source.id.context("no source id")?, channel_preserve)?;
+    let id = source.id.context("no source id")?;
+    let after = sql::count_by_media_type(tx, id)?;
+    let failures: Vec<(u8, String)> = failures
+        .iter()
+        .map(|(kind, e)| (*kind, format!("{e:#}")))
+        .collect();
+    refresh::check(&before, &after, true, &failures, &import)?;
+    if import.replaces() {
+        sql::restore_preserve(tx, id, channel_preserve)?;
     }
-    sql::analyze(&tx)?;
-    tx.commit()?;
+    sql::analyze(tx)?;
     Ok(())
 }
 
@@ -802,6 +842,77 @@ pub async fn get_all_expiries() -> Result<HashMap<i64, i64>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::refresh::HeldBack;
+
+    fn streams(names: &[&str]) -> Vec<XtreamStream> {
+        let streams = names.iter().enumerate().map(|(i, name)| {
+            serde_json::json!({"stream_id": i, "series_id": i, "name": name, "category_id": "1"})
+        });
+        serde_json::from_value(streams.collect()).unwrap()
+    }
+
+    fn answers(live: Result<Vec<XtreamStream>>, vods: Result<Vec<XtreamStream>>) -> Answers {
+        Answers {
+            live,
+            live_cats: Ok(Vec::new()),
+            vods,
+            vods_cats: Ok(Vec::new()),
+            series: Ok(Vec::new()),
+            series_cats: Ok(Vec::new()),
+        }
+    }
+
+    /// Saves the answers as the app does: only committed when it succeeds.
+    fn save(conn: &mut rusqlite::Connection, answers: Answers, import: Import) -> Result<()> {
+        let mut source = sql::get_custom_source("Test".to_string());
+        source.source_type = source_type::XTREAM;
+        source.url_origin = Some("http://host.example".to_string());
+        source.username = Some("user".to_string());
+        source.password = Some("pass".to_string());
+        source.id = import.replaces().then_some(1);
+        let tx = conn.transaction()?;
+        save_answers(&tx, source, answers, import)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn names(conn: &rusqlite::Connection) -> Vec<String> {
+        conn.prepare("SELECT name FROM channels ORDER BY name")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    }
+
+    #[test]
+    fn a_refresh_without_movies_keeps_the_library() {
+        let mut conn = sql::test_conn();
+        let full = || answers(Ok(streams(&["Live"])), Ok(streams(&["Movie"])));
+        save(&mut conn, full(), Import::Add).unwrap();
+
+        // The provider fails to list movies, or lists none.
+        let failed = || answers(Ok(streams(&["Live"])), Err(anyhow!("HTTP 503")));
+        let error = save(&mut conn, failed(), Import::Refresh).unwrap_err();
+        let held = error.downcast_ref::<HeldBack>().unwrap().clone();
+        assert!(
+            held.reason.ends_with("Failed to load movies: HTTP 503."),
+            "{}",
+            held.reason
+        );
+        // An account that sends nothing at all is an error, not a choice.
+        let nothing = answers(Ok(Vec::new()), Ok(Vec::new()));
+        let error = save(&mut conn, nothing, Import::Refresh).unwrap_err();
+        assert!(error.downcast_ref::<HeldBack>().is_none(), "{error:?}");
+        let empty = answers(Ok(streams(&["Live"])), Ok(Vec::new()));
+        assert!(save(&mut conn, empty, Import::Refresh).is_err());
+        assert_eq!(names(&conn), ["Live", "Movie"]);
+
+        save(&mut conn, full(), Import::Refresh).unwrap();
+        assert_eq!(names(&conn), ["Live", "Movie"]);
+        save(&mut conn, failed(), Import::RefreshAnyway(held.loss)).unwrap();
+        assert_eq!(names(&conn), ["Live"]);
+    }
 
     fn error(status: u16, body: &str) -> String {
         let status = StatusCode::from_u16(status).unwrap();
