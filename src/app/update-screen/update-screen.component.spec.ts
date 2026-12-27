@@ -65,7 +65,6 @@ describe("UpdateScreenComponent", () => {
     show("error", 40);
     expect(steps()).toEqual(["failed", "pending", "pending"]);
     expect(page.querySelector(".error")?.textContent).toContain("connection reset");
-    fixture.detectChanges();
     expect(document.activeElement?.textContent).toContain("Try again");
 
     const install = vi.spyOn(updates, "install").mockResolvedValue();

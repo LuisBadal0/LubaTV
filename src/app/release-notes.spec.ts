@@ -32,7 +32,8 @@ describe("release notes", () => {
   });
 
   it("reads Windows line endings", () => {
-    expect(changelogSection(CHANGELOG.replace(/\n/g, "\r\n"), "1.4.0")).toBe("- Older.");
+    // A section of several lines: around a single one, trimming alone would hide the "\r".
+    expect(changelogSection(CHANGELOG.replace(/\n/g, "\r\n"), "1.5.0")).toBe(changelogSection(CHANGELOG, "1.5.0"));
   });
 
   it("parses headings, bullets and inline styles without HTML", () => {

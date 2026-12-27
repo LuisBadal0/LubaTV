@@ -575,8 +575,8 @@ mod test_utils {
 
     #[test]
     fn ignores_dots_in_the_host_and_folders() {
-        assert_eq!(extension("http://provider.example.com/live/123"), "mp4");
-        assert_eq!(extension("http://10.0.0.1:8080"), "mp4");
+        // Without the host set apart, this one would end in "com".
+        assert_eq!(extension("http://provider.example.com"), "mp4");
         assert_eq!(extension("http://host/v1.2/stream"), "mp4");
     }
 

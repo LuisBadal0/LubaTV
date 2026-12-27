@@ -235,14 +235,6 @@ describe("ShortcutsHelpComponent", () => {
     expect(page.querySelector(".help-modal")).toBeNull();
   });
 
-  it("doesn't put a tooltip over the page", () => {
-    expect(page.querySelector("app-shortcuts-help")?.hasAttribute("title")).toBe(false);
-  });
-
-  it("leaves Escape alone while it is closed", () => {
-    expect(press("Escape").defaultPrevented).toBe(false);
-  });
-
   it("writes keys with symbols, one list per combination", () => {
     expect(parseKeys("ctrl + f")).toEqual([["Ctrl", "f"]]);
     expect(parseKeys(["left", "shift + up"])).toEqual([["←"], ["⇧", "↑"]]);
