@@ -2,8 +2,7 @@
 
 use super::*;
 
-fn create_structure() -> Result<()> {
-    let sql = get_conn()?;
+fn create_structure(sql: &rusqlite::Connection) -> Result<()> {
     sql.execute_batch(
         r#"
 CREATE TABLE "sources" (
@@ -79,14 +78,22 @@ fn structure_exists() -> Result<bool> {
 
 pub fn create_or_initialize_db() -> Result<()> {
     if !structure_exists()? {
-        create_structure()?;
+        create_structure(&*get_conn()?)?;
     }
-    apply_migrations()?;
+    apply_migrations(&mut *get_conn()?)?;
     Ok(())
 }
 
-fn apply_migrations() -> Result<()> {
-    let mut sql = get_conn()?;
+/// An empty database in memory, set up like the real one, for tests.
+#[cfg(test)]
+pub(crate) fn test_conn() -> rusqlite::Connection {
+    let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    create_structure(&conn).unwrap();
+    apply_migrations(&mut conn).unwrap();
+    conn
+}
+
+fn apply_migrations(sql: &mut rusqlite::Connection) -> Result<()> {
     let migrations = Migrations::new(vec![
         M::up(
             r#"
@@ -198,7 +205,7 @@ fn apply_migrations() -> Result<()> {
             "#,
         ),
     ]);
-    migrations.to_latest(&mut sql)?;
+    migrations.to_latest(sql)?;
     Ok(())
 }
 

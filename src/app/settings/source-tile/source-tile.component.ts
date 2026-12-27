@@ -10,6 +10,9 @@ import { ImportModalComponent } from "../../import-modal/import-modal.component"
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { CHANNEL_EXTENSION, FAVS_BACKUP, PLAYLIST_EXTENSION } from "../../models/extensions";
 import { sanitizeFileName } from "../../utils";
+import { HeldBack } from "../../models/heldBack";
+import { ErrorService } from "../../error.service";
+import { RefreshAnywayModalComponent } from "../../refresh-anyway-modal/refresh-anyway-modal.component";
 
 @Component({
     selector: "app-source-tile",
@@ -34,6 +37,7 @@ export class SourceTileComponent {
   constructor(
     public memory: MemoryService,
     private modal: NgbModal,
+    private error: ErrorService,
   ) { }
 
   get_source_type_name() {
@@ -41,11 +45,28 @@ export class SourceTileComponent {
     return SourceType[this.source.source_type!];
   }
 
-  async refresh() {
+  /** `accepted` is the loss the user agreed to when an earlier refresh was held back. */
+  async refresh(accepted?: HeldBack["loss"]) {
     if (this.source?.source_type == SourceType.Xtream) this.memory.SeriesRefreshed.clear();
-    await this.memory.tryIPC("Successfully updated source", "Failed to refresh source", () =>
-      invoke("refresh_source", { source: this.source }),
-    );
+    let heldBack: HeldBack | null = null;
+    this.memory.Loading = true;
+    try {
+      heldBack = await invoke<HeldBack | null>("refresh_source", { source: this.source, accepted });
+      if (!heldBack) this.error.success("Successfully updated source");
+    } catch (e) {
+      this.error.handleError(e, "Failed to refresh source");
+    }
+    this.memory.Loading = false;
+    if (heldBack) await this.askToRefreshAnyway(heldBack);
+  }
+
+  private async askToRefreshAnyway(heldBack: HeldBack) {
+    const ref = this.modal.open(RefreshAnywayModalComponent, { backdrop: "static", keyboard: false });
+    this.memory.ModalRef = ref;
+    ref.componentInstance.reason = heldBack.reason;
+    const choice = await ref.result;
+    this.memory.ModalRef = undefined;
+    if (choice === "refresh") await this.refresh(heldBack.loss);
   }
 
   async delete() {
