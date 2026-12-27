@@ -13,6 +13,10 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ### Fixed
 
+- Re-streaming keeps going when the channel drops: LubaTV opens it again and the people watching stay connected. Before, it stopped at the first drop.
+- Closing LubaTV while it re-streams now ends the re-stream. Before, it could go on in the background and use up a connection at your provider.
+- Re-streaming tells you when its port is used by another program or when the channel can't be opened, instead of failing without a message.
+- Re-streaming works for channels with **Ignore SSL** turned on and a plain `http` address.
 - A refresh no longer wipes your library when the provider is having trouble. If a source comes back with less than a quarter of what you had, or an Xtream account without its live TV, movies or series, LubaTV now keeps what you have, says why, and lets you choose to refresh anyway. Before, everything missing was deleted, with its favorites and history.
 - A playlist link that answers with a web page, a playlist file without channels, or an account with nothing in it, now shows an error. Before, it emptied the source, or was added as an empty one.
 - A recording is no longer lost when the channel drops for a moment. Recording goes on in a new file next to the first one, such as "News (2).mp4". Before, it started the same file over and everything recorded until then was gone.

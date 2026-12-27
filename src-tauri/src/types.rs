@@ -193,8 +193,6 @@ pub struct EPGNotify {
 pub struct AppState {
     pub notify_stop: Arc<AtomicBool>,
     pub thread_handle: Option<JoinHandle<Result<(), anyhow::Error>>>,
-    pub restream_stop_signal: Arc<AtomicBool>,
-
     pub play_stop: HashMap<i64, IndexMap<String, CancellationToken>>,
 }
 
