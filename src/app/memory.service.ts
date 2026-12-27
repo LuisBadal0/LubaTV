@@ -43,6 +43,8 @@ export class MemoryService {
   public LoadingNotification: boolean = false;
   public AppVersion?: string;
   public trayEnabled?: boolean;
+  /** What is opening or playing: each channel as it was when it started, by playKey(). */
+  public Playing: BehaviorSubject<Map<string, Channel>> = new BehaviorSubject(new Map());
   public IsContainer?: boolean;
   public AlwaysAskSave?: boolean;
   /** A view chosen in the sidebar while on another page; Home opens it next. */
@@ -53,6 +55,23 @@ export class MemoryService {
   public FavoriteGroups: BehaviorSubject<Channel[]> = new BehaviorSubject<Channel[]>([]);
   /** A favorite category chosen in the sidebar while Home is open. */
   public OpenCategory: Subject<Channel> = new Subject();
+
+  /** Tells a channel from others, also after a refresh, which gives channels new ids. */
+  private playKey(channel: Channel): string {
+    return JSON.stringify([channel.source_id, channel.media_type, channel.name, channel.url]);
+  }
+
+  setPlaying(channel: Channel, playing: boolean) {
+    const all = new Map(this.Playing.value);
+    if (playing) all.set(this.playKey(channel), channel);
+    else all.delete(this.playKey(channel));
+    this.Playing.next(all);
+  }
+
+  /** The channel as it was when it started, if it is opening or playing. */
+  playing(channel?: Channel): Channel | undefined {
+    return channel && this.Playing.value.get(this.playKey(channel));
+  }
 
   async loadFavoriteGroups() {
     try {

@@ -41,6 +41,8 @@ const LIVE_STREAM_EXTENSION: &str = "ts";
 const HLS_STREAM_EXTENSION: &str = "m3u8";
 /// How long the provider gets to say which formats it offers, before the usual one is used.
 const STATUS_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a provider gets to say when its account expires.
+const EXPIRY_TIMEOUT: Duration = Duration::from_secs(10);
 const NO_SEASON_NUMBER: i64 = -9999;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -825,11 +827,14 @@ async fn fetch_status(url: Url, user_agent: &str) -> Result<XtreamStatus> {
 
 pub async fn get_all_expiries() -> Result<HashMap<i64, i64>> {
     let mut sources = sql::get_sources_by_type(source_type::XTREAM)?;
-    let to_await = sources.iter_mut().map(get_status);
-    let results: Vec<std::result::Result<(i64, XtreamStatus), anyhow::Error>> =
-        join_all(to_await).await;
-    let statuses: HashMap<i64, i64> = results
+    // The answer has all the dates at once, so a provider that doesn't answer is left out.
+    let to_await = sources
+        .iter_mut()
+        .map(|source| tokio::time::timeout(EXPIRY_TIMEOUT, get_status(source)));
+    let statuses: HashMap<i64, i64> = join_all(to_await)
+        .await
         .into_iter()
+        .flatten()
         .flatten()
         .filter_map(|(id, status)| {
             let exp_date = get_serde_json_i64(&status.user_info.exp_date)?;

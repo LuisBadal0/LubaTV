@@ -199,7 +199,7 @@
             </p>
             <div class="preview-actions">
               <button type="button" class="btn btn-primary watch-btn" (click)="playPreview()">
-                <app-icon name="play" />{{ previewAction() }}
+                <app-icon [name]="previewAction() == 'Stop' ? 'close' : 'play'" />{{ previewAction() }}
               </button>
               @if (item.media_type != mediaTypeEnum.serie) {
                 <button type="button" class="lt-icon-btn" [class.on]="item.favorite"

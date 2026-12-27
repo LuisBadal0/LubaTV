@@ -9,6 +9,7 @@ import {
   OnChanges,
   Output,
   OnDestroy,
+  OnInit,
   Renderer2,
   SimpleChanges,
   ViewChild,
@@ -29,7 +30,7 @@ import { EPG } from "../models/epg";
 import { RestreamModalComponent } from "../restream-modal/restream-modal.component";
 import { DownloadService } from "../download.service";
 import { Download } from "../models/download";
-import { Subscription, take } from "rxjs";
+import { Subscription, filter, firstValueFrom, take } from "rxjs";
 import { save } from "@tauri-apps/plugin-dialog";
 import { CHANNEL_EXTENSION, GROUP_EXTENSION, RECORD_EXTENSION } from "../models/extensions";
 import { getDateFormatted, getExtension, sanitizeFileName } from "../utils";
@@ -73,7 +74,7 @@ function hash(text: string): number {
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: false
 })
-export class ChannelTileComponent implements OnChanges, OnDestroy, AfterViewInit {
+export class ChannelTileComponent implements OnInit, OnChanges, OnDestroy, AfterViewInit {
   constructor(
     public memory: MemoryService,
     private toastr: ToastrService,
@@ -104,7 +105,10 @@ export class ChannelTileComponent implements OnChanges, OnDestroy, AfterViewInit
   @ViewChild(MatMenuTrigger, { static: true }) matMenuTrigger!: MatMenuTrigger;
   menuTopLeftPosition = { x: 0, y: 0 };
   showImage: boolean = true;
-  starting: boolean = false;
+  /** Opening or playing. Kept outside the tile, which goes away when another view opens. */
+  get starting(): boolean {
+    return this.memory.playing(this.channel) != undefined;
+  }
   alreadyExistsInFav = false;
   alreadyHidden = false;
   downloading = false;
@@ -226,6 +230,10 @@ export class ChannelTileComponent implements OnChanges, OnDestroy, AfterViewInit
     return when ? `${label} · ${when}` : label;
   }
 
+  ngOnInit(): void {
+    this.subscriptions.push(this.memory.Playing.subscribe(() => this.cdr.markForCheck()));
+  }
+
   ngAfterViewInit(): void {
     this.getExistingDownload();
   }
@@ -242,13 +250,17 @@ export class ChannelTileComponent implements OnChanges, OnDestroy, AfterViewInit
   }
 
   async click(record = false) {
-    if (this.starting === true) {
+    const playing = this.memory.playing(this.channel);
+    if (playing) {
       try {
-        await invoke("cancel_play", { sourceId: this.channel?.source_id, channelId: this.channel?.id });
+        await invoke("cancel_play", { sourceId: playing.source_id, channelId: playing.id });
       } catch (e) {
         this.error.handleError(e);
+        return;
       }
-      return;
+      if (!record) return;
+      // It is recorded from a new window, once this one has closed.
+      await firstValueFrom(this.memory.Playing.pipe(filter(() => !this.memory.playing(playing))));
     }
     if (
       this.channel?.media_type == MediaType.serie ||
@@ -287,20 +299,20 @@ export class ChannelTileComponent implements OnChanges, OnDestroy, AfterViewInit
       });
       if (!file) return;
     }
-    this.starting = true;
-    this.cdr.markForCheck();
+    // The tile may show another channel by the time this one stops.
+    const channel = this.channel!;
+    this.memory.setPlaying(channel, true);
     if (this.idPrefix == "tile-") this.memory.SetFocus.next(this.id);
     try {
-      await invoke("play", { channel: this.channel, record: record, recordPath: file });
+      await invoke("play", { channel, record: record, recordPath: file });
     } catch (e) {
       this.error.handlePlayError(e);
     }
-    invoke("add_last_watched", { id: this.channel?.id }).catch((e) => {
+    invoke("add_last_watched", { id: channel.id }).catch((e) => {
       console.error(e);
       this.error.handleError(e);
     });
-    this.starting = false;
-    this.cdr.markForCheck();
+    this.memory.setPlaying(channel, false);
   }
 
   onRightClick(event: MouseEvent) {

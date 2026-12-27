@@ -33,7 +33,7 @@
     }
     <div class="actions">
       <button type="button" class="primary" (click)="play.emit()">
-        <app-icon name="play" />{{ action() }}
+        <app-icon [name]="action() == 'Stop' ? 'close' : 'play'" />{{ action() }}
       </button>
       @if (hasGuide) {
         <button type="button" class="secondary" (click)="openGuide()">TV guide</button>

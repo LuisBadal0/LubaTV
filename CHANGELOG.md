@@ -13,6 +13,12 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ### Fixed
 
+- A channel keeps its playing mark when you open another view or category and come back, so a click on it stops it. Before, the mark was gone and a click opened the channel a second time. The mark now says "Playing", and the **Watch** button of a channel that plays says **Stop**.
+- **Record** on a channel that is already playing now records it. Before, it could only stop the channel.
+- In the channel lists, Ctrl+S, Ctrl+D and Ctrl+R only switch the view, also from the search box. Before, they could also do what a browser does, such as reload the window.
+- Restoring a favorites backup made with an old version no longer makes those channels disappear. If it did, refresh the source to get them back.
+- **Settings** shows when your Xtream accounts expire within 10 seconds, also when one provider doesn't answer.
+- **Copy URL** is no longer offered for a series, which has no address: it copied a number.
 - Movies in M3U playlists are listed under **Movies** in more cases: other video types (`avi`, `mov`, `m4v` and `wmv`), capital letters, addresses with a token after the file name, and provider links with `/movie/` or `/series/` in them. Before, they were listed as live channels. Refresh the source to move them.
 - Channels, movies and catch-up now play for Xtream providers whose address has a folder in it, such as `http://host/panel/player_api.php`. LubaTV also offers to complete such an address when you add the source. Refresh the source for the new addresses.
 - Live TV now plays for Xtream providers that only offer it as HLS (`m3u8`). Refresh the source to switch its channels over.

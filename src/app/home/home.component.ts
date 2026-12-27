@@ -602,6 +602,7 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
   }
 
   previewAction(): string {
+    if (this.memory.playing(this.previewItem)) return "Stop";
     switch (this.previewItem?.media_type) {
       case MediaType.serie:
         return "Open series";
@@ -799,18 +800,24 @@ export class HomeComponent implements AfterViewInit, OnDestroy {
         key: ["ctrl + s", "cmd + s"],
         label: "Switching modes",
         description: "Selects the categories view",
+        preventDefault: true,
+        allowInInput: true,
         command: async () => await this.switchMode(this.viewModeEnum.Categories),
       },
       {
         key: ["ctrl + d", "cmd + d"],
         label: "Switching modes",
         description: "Selects the history view",
+        preventDefault: true,
+        allowInInput: true,
         command: async () => await this.switchMode(this.viewModeEnum.History),
       },
       {
         key: ["ctrl + r", "cmd + r"],
         label: "Switching modes",
         description: "Selects the favorites view",
+        preventDefault: true,
+        allowInInput: true,
         command: async () => await this.switchMode(this.viewModeEnum.Favorites),
       },
       {
