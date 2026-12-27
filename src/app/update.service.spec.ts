@@ -113,7 +113,6 @@ describe("UpdateService", () => {
 
   it("closes the players before handing over to the installer", async () => {
     const calls: string[] = [];
-    mockTauri({ "plugin:notification|is_permission_granted": true });
     const { mockIPC } = await import("@tauri-apps/api/mocks");
     mockIPC((cmd) => {
       calls.push(cmd);

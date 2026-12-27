@@ -5,11 +5,21 @@ import { MediaType } from "../models/mediaType";
 import { mockTauri, TEST_IMPORTS, TEST_PROVIDERS, TEST_SCHEMAS } from "../../testing/test-setup";
 
 describe("SpotlightComponent", () => {
-  const start = Math.floor(Date.now() / 1000) - 600;
+  // A fixed clock: with the real one, the programme's progress could change from 33% to 34%
+  // between Angular's two checks, which fails the test.
+  const now = Date.UTC(2026, 0, 15, 12, 0, 0);
+  const start = now / 1000 - 600;
   const guide = [
     { epg_id: "1", title: "Made-up match", start_timestamp: start, now_playing: true },
     { epg_id: "2", title: "Made-up studio", start_timestamp: start + 1800, now_playing: false },
   ];
+
+  beforeEach(() => {
+    // Only the date: the tests wait on real timers.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+  });
+  afterEach(() => vi.useRealTimers());
 
   async function render(channel: Channel, hasGuide = false, answers: Record<string, unknown> = {}) {
     mockTauri(answers);
@@ -43,9 +53,7 @@ describe("SpotlightComponent", () => {
     expect(page.querySelector(".live")).not.toBeNull();
     expect(page.querySelector(".now")?.textContent).toContain("Made-up match");
     expect(page.querySelector(".now")?.textContent).toContain("then Made-up studio");
-    const done = Number(page.querySelector(".bar")?.getAttribute("aria-valuenow"));
-    expect(done).toBeGreaterThan(30);
-    expect(done).toBeLessThan(37);
+    expect(page.querySelector(".bar")?.getAttribute("aria-valuenow")).toBe("33");
     expect(page.querySelector(".primary")?.textContent).toContain("Watch");
   });
 

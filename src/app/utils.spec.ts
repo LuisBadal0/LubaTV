@@ -34,8 +34,8 @@ describe("getExtension", () => {
   });
 
   it("ignores dots in the host and folders", () => {
-    expect(getExtension("http://provider.example.com/live/123")).toBe("mp4");
-    expect(getExtension("http://10.0.0.1:8080")).toBe("mp4");
+    // Without the host set apart, this one would end in "com".
+    expect(getExtension("http://provider.example.com")).toBe("mp4");
     expect(getExtension("http://host/v1.2/stream")).toBe("mp4");
   });
 

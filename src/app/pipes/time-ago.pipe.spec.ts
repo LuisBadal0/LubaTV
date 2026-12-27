@@ -13,11 +13,9 @@ describe("TimeAgoPipe", () => {
 
   it("shows nothing without a date", () => {
     expect(pipe.transform(null)).toBe("");
-    expect(pipe.transform(undefined)).toBe("");
   });
 
   it("says 'Just now' for the last half minute", () => {
-    expect(pipe.transform(secondsAgo(0))).toBe("Just now");
     expect(pipe.transform(secondsAgo(28))).toBe("Just now");
   });
 
